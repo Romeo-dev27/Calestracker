@@ -40,32 +40,32 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static const dark = AppPalette(
     isDark: true,
-    background: Color(0xFF09090B),
-    surface: Color(0xFF111114),
-    surfaceHigh: Color(0xFF18181B),
-    border: Color(0xFF27272A),
-    text: Color(0xFFFAFAFA),
-    muted: Color(0xFFA1A1AA),
-    accent: Color(0xFF10B981),
-    accentText: Color(0xFF34D399),
-    onAccent: Color(0xFF022C22),
-    warning: Color(0xFFFBBF24),
-    danger: Color(0xFFF87171),
+    background: Color(0xFF0C0B0A),
+    surface: Color(0xFF151312),
+    surfaceHigh: Color(0xFF1F1C19),
+    border: Color(0xFF2E2925),
+    text: Color(0xFFF6F0E7),
+    muted: Color(0xFFA89F93),
+    accent: Color(0xFFFF5A2B),
+    accentText: Color(0xFFFF7E52),
+    onAccent: Color(0xFF1C0A03),
+    warning: Color(0xFFFFC247),
+    danger: Color(0xFFFF6B6B),
   );
 
   static const light = AppPalette(
     isDark: false,
-    background: Color(0xFFF4F5F7),
-    surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFEEF0F3),
-    border: Color(0xFFE2E4E9),
-    text: Color(0xFF09090B),
-    muted: Color(0xFF55555E),
-    accent: Color(0xFF059669),
-    accentText: Color(0xFF047857),
+    background: Color(0xFFF3EEE5),
+    surface: Color(0xFFFBF8F2),
+    surfaceHigh: Color(0xFFEAE3D7),
+    border: Color(0xFFDCD3C3),
+    text: Color(0xFF17130F),
+    muted: Color(0xFF675E52),
+    accent: Color(0xFFE5430F),
+    accentText: Color(0xFFBF3509),
     onAccent: Color(0xFFFFFFFF),
-    warning: Color(0xFFB45309),
-    danger: Color(0xFFDC2626),
+    warning: Color(0xFF9A5B00),
+    danger: Color(0xFFC62828),
   );
 
   Color get accentSoft => accent.withValues(alpha: isDark ? 0.14 : 0.12);
@@ -101,14 +101,14 @@ extension PaletteContext on BuildContext {
 /// Palette fixe (sombre) pour la carte de partage : l'image exportée doit
 /// rester identique quel que soit le thème de l'app.
 abstract final class AppColors {
-  static const background = Color(0xFF09090B);
-  static const surface = Color(0xFF111114);
-  static const surfaceHigh = Color(0xFF18181B);
-  static const border = Color(0xFF27272A);
-  static const textPrimary = Color(0xFFFAFAFA);
-  static const textMuted = Color(0xFFA1A1AA);
-  static const accent = Color(0xFF10B981);
-  static const warning = Color(0xFFFBBF24);
+  static const background = Color(0xFF0C0B0A);
+  static const surface = Color(0xFF151312);
+  static const surfaceHigh = Color(0xFF1F1C19);
+  static const border = Color(0xFF2E2925);
+  static const textPrimary = Color(0xFFF6F0E7);
+  static const textMuted = Color(0xFFA89F93);
+  static const accent = Color(0xFFFF5A2B);
+  static const warning = Color(0xFFFFC247);
 }
 
 /// Identité d'un Skill : badge (Pull / Push / Core) et couleur.
@@ -118,13 +118,41 @@ class SkillStyle {
   final String badge;
   final Color color;
 
+  /// Couleurs des figures personnalisées (choisies de façon stable par id).
+  static const _custom = [
+    Color(0xFF6BB8FF),
+    Color(0xFFB79CFF),
+    Color(0xFFC5E84B),
+    Color(0xFFFF8FB1),
+    Color(0xFF4FD1C5),
+  ];
+
   static SkillStyle of(String skillId) => switch (skillId) {
-    'pull' => const SkillStyle('Pull', Color(0xFF38BDF8)),
-    'handstand' => const SkillStyle('Push', Color(0xFFA78BFA)),
-    'front-lever' => const SkillStyle('Core', Color(0xFFF59E0B)),
-    _ => const SkillStyle('Skill', Color(0xFF10B981)),
+    'pull' => const SkillStyle('Pull', Color(0xFF6BB8FF)),
+    'handstand' => const SkillStyle('Push', Color(0xFFB79CFF)),
+    'front-lever' => const SkillStyle('Core', Color(0xFFC5E84B)),
+    _ => SkillStyle(
+      'Skill',
+      _custom[skillId.codeUnits.fold<int>(0, (a, b) => a + b) % _custom.length],
+    ),
   };
 }
+
+/// Style « affiche » : Barlow Condensed, pour titres et gros chiffres.
+TextStyle displayStyle(
+  double size, {
+  Color? color,
+  FontWeight weight = FontWeight.w800,
+  double letterSpacing = 0.4,
+  double height = 1.0,
+}) => GoogleFonts.barlowCondensed(
+  fontSize: size,
+  fontWeight: weight,
+  letterSpacing: letterSpacing,
+  height: height,
+  color: color,
+  fontFeatures: const [FontFeature.tabularFigures()],
+);
 
 /// Chiffres tabulaires : les compteurs ne « sautent » pas pendant un décompte.
 const tabular = [FontFeature.tabularFigures()];
@@ -161,18 +189,8 @@ abstract final class AppTheme {
     final text = GoogleFonts.interTextTheme(base.textTheme)
         .apply(bodyColor: p.text, displayColor: p.text)
         .copyWith(
-          headlineMedium: GoogleFonts.inter(
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.8,
-            color: p.text,
-          ),
-          titleLarge: GoogleFonts.inter(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            color: p.text,
-          ),
+          headlineMedium: displayStyle(40, color: p.text, letterSpacing: 0.6),
+          titleLarge: displayStyle(26, color: p.text),
           titleMedium: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w700,

@@ -11,6 +11,10 @@ import '../../../core/widgets/ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/file_saver.dart';
 import '../../backup/domain/backup.dart';
+import '../../profile/presentation/profile_providers.dart';
+import '../../profile/presentation/profile_switcher.dart';
+import '../../program/presentation/program_editor_screen.dart';
+import '../../stats/presentation/stats_providers.dart';
 import '../../backup/presentation/backup_providers.dart';
 import '../../share/presentation/share_screen.dart';
 import '../../skills/presentation/skills_providers.dart';
@@ -23,12 +27,71 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
     final mode = ref.watch(themeModeProvider);
+    final profile = ref.watch(activeProfileProvider);
     return PageBody(
       title: 'Plus',
-      subtitle: 'Réglages et sauvegarde',
+      subtitle: 'Profil, programme et réglages',
       children: [
         Bento(
           items: [
+            if (profile != null)
+              BentoItem(
+                _Section(
+                  icon: LucideIcons.user,
+                  title: 'Profil',
+                  subtitle:
+                      '${profile.name} · ${profile.level.label} · ${profile.goal.label}',
+                  child: Row(
+                    children: [
+                      ProfileAvatar(
+                        initial: profile.initial,
+                        color: profile.color,
+                        size: 48,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: FilledButton(
+                            key: const Key('switch-profile'),
+                            onPressed: () => showProfileSwitcher(context),
+                            child: const Text('Changer'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: OutlinedButton(
+                            key: const Key('manage-profiles'),
+                            onPressed: () => openProfiles(context),
+                            child: const Text('Gérer'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            BentoItem(
+              _Section(
+                icon: LucideIcons.listChecks,
+                title: 'Programme',
+                subtitle:
+                    'Ajoute, modifie ou réorganise tes figures, exercices et habitudes.',
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    key: const Key('edit-program'),
+                    onPressed: () => openProgramEditor(context),
+                    icon: const Icon(LucideIcons.pencil, size: 18),
+                    label: const Text('Modifier mon programme'),
+                  ),
+                ),
+              ),
+            ),
             BentoItem(
               _Section(
                 icon: LucideIcons.palette,
@@ -99,9 +162,9 @@ class MoreScreen extends ConsumerWidget {
             BentoItem(
               _Section(
                 icon: LucideIcons.hardDrive,
-                title: 'Sauvegarde',
+                title: 'Sauvegarde du profil',
                 subtitle:
-                    'Tes données restent sur cet appareil. Exporte-les régulièrement dans un fichier JSON.',
+                    'Exporte et importe les données de « ${profile?.name ?? 'ce profil'} » uniquement. Tout reste sur cet appareil.',
                 child: Row(
                   children: [
                     Expanded(
@@ -136,7 +199,7 @@ class MoreScreen extends ConsumerWidget {
                 subtitle: 'Calestracker · programme calisthenics 2027',
                 child: Text(
                   'Application hors-ligne : aucune donnée n\'est envoyée '
-                  'sur un serveur. Version 1.0.',
+                  'sur un serveur. Version 2.0.',
                   style: TextStyle(color: p.muted, fontSize: 13),
                 ),
               ),
@@ -159,7 +222,10 @@ class MoreScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final data = ref.read(backupRepositoryProvider).export();
     final bytes = Uint8List.fromList(utf8.encode(data.toJsonString()));
-    final name = 'calisthenics-2027-${dayKey(DateTime.now())}.json';
+    final who = (ref.read(activeProfileProvider)?.name ?? 'profil')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+    final name = 'calestracker-$who-${dayKey(DateTime.now())}.json';
     try {
       final saved = await saveBytes(
         fileName: name,
@@ -200,7 +266,7 @@ class MoreScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Remplacer tes données ?'),
         content: Text(
-          'Cette sauvegarde contient ${data.days.length} jours. Elle va remplacer toutes les données actuelles de l\'app.',
+          'Cette sauvegarde contient ${data.days.length} jours. Elle va remplacer toutes les données du profil actuel (les autres profils ne sont pas touchés).',
         ),
         actions: [
           TextButton(
@@ -218,6 +284,8 @@ class MoreScreen extends ConsumerWidget {
     await ref.read(backupRepositoryProvider).replaceWith(data);
     ref.invalidate(programProvider);
     ref.invalidate(todayProvider);
+    ref.invalidate(allDaysProvider);
+    ref.invalidate(recordBaselineProvider);
     ref.invalidate(skillProgressProvider);
     _say(messenger, 'Import terminé (${data.days.length} jours).');
   }

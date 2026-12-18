@@ -6,7 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../features/profile/presentation/profile_providers.dart';
+import '../../features/profile/presentation/profile_switcher.dart';
 import '../../features/stats/presentation/stats_providers.dart';
+import '../../features/today/presentation/today_providers.dart';
+import 'brand.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode_provider.dart';
 import 'ui.dart';
@@ -27,7 +31,7 @@ const _destinations = <_Dest>[
 
 /// Coque de l'app : dock flottant en bas sur mobile, sidebar fixe à gauche
 /// sur tablette / desktop (≥ 768 px).
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
@@ -38,21 +42,59 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Record battu : toast + vibration, quel que soit l'écran.
+    ref.listen(prEventProvider, (_, e) {
+      if (e == null) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const Key('pr-toast'),
+            duration: const Duration(seconds: 4),
+            backgroundColor: context.pal.accent,
+            content: Row(
+              children: [
+                Icon(LucideIcons.trophy, color: context.pal.onAccent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    e.message,
+                    style: TextStyle(
+                      color: context.pal.onAccent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    });
     final body = shell;
     if (isWide(context)) {
       return Scaffold(
-        body: Row(
+        body: Stack(
           children: [
-            _Sidebar(index: shell.currentIndex, onSelect: _go),
-            Expanded(child: SafeArea(child: body)),
+            const Positioned.fill(child: Backdrop()),
+            Row(
+              children: [
+                _Sidebar(index: shell.currentIndex, onSelect: _go),
+                Expanded(child: SafeArea(child: body)),
+              ],
+            ),
           ],
         ),
       );
     }
     return Scaffold(
       extendBody: true,
-      body: SafeArea(bottom: false, child: body),
+      body: Stack(
+        children: [
+          const Positioned.fill(child: Backdrop()),
+          SafeArea(bottom: false, child: body),
+        ],
+      ),
       bottomNavigationBar: _Dock(index: shell.currentIndex, onSelect: _go),
     );
   }
@@ -201,37 +243,14 @@ class _Sidebar extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        gradient: LinearGradient(
-                          colors: [p.accentText, p.accent],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                      child: Icon(
-                        LucideIcons.activity,
-                        size: 19,
-                        color: p.onAccent,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Calestracker',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                  ],
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Wordmark(fontSize: 21),
+                  ),
                 ),
               ),
               const SizedBox(height: 28),
@@ -242,6 +261,8 @@ class _Sidebar extends ConsumerWidget {
                   onTap: () => onSelect(i),
                 ),
               const Spacer(),
+              _ProfileButton(),
+              const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -326,6 +347,59 @@ class _SideItem extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Profil actif dans la sidebar : un clic ouvre le sélecteur.
+class _ProfileButton extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.pal;
+    final profile = ref.watch(activeProfileProvider);
+    if (profile == null) return const SizedBox.shrink();
+    return Material(
+      color: p.surfaceHigh,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: const Key('profile-button'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => showProfileSwitcher(context),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ProfileAvatar(
+                initial: profile.initial,
+                color: profile.color,
+                size: 34,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Text(
+                      profile.level.label,
+                      style: TextStyle(color: p.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(LucideIcons.chevronsUpDown, size: 16, color: p.muted),
+            ],
           ),
         ),
       ),

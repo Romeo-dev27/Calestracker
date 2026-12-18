@@ -11,8 +11,12 @@ import '../../../core/widgets/ui.dart';
 import '../../program/domain/program.dart';
 import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
+import '../../profile/domain/profile.dart';
+import '../../profile/presentation/profile_providers.dart';
+import '../../profile/presentation/profile_switcher.dart';
 import 'today_providers.dart';
 import 'widgets/exercise_tile.dart';
+import 'widgets/today_side.dart';
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -21,75 +25,168 @@ class TodayScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final program = ref.watch(programProvider);
     final log = ref.watch(todayProvider);
+    final records = ref.watch(todayRecordsProvider);
+    final profile = ref.watch(activeProfileProvider);
     final notifier = ref.read(todayProvider.notifier);
     final date = dateFromKey(log.date);
+    final wide = isWide(context);
+
+    final banner = clock.now().weekday == DateTime.friday
+        ? <Widget>[
+            AppCard(
+              key: const Key('friday-banner'),
+              padding: const EdgeInsets.all(16),
+              glow: context.pal.accent,
+              onTap: () {
+                ref.read(statsTabProvider.notifier).select(1);
+                context.go(Routes.stats);
+              },
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.clipboardCheck,
+                    color: context.pal.accentText,
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'C\'est vendredi : Weekly Review',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text('Fais le bilan de ta semaine.'),
+                      ],
+                    ),
+                  ),
+                  const Icon(LucideIcons.chevronRight),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ]
+        : const <Widget>[];
+
+    final skills = Bento(
+      items: [
+        for (var i = 0; i < program.skills.length; i++)
+          BentoItem(
+            _SkillCard(
+              skill: program.skills[i],
+              repsOf: log.repsOf,
+              records: records,
+              onAdd: notifier.addReps,
+            ),
+          ),
+        BentoItem(
+          _DisciplineCard(
+            program: program,
+            checked: log.discipline,
+            onToggle: notifier.toggleDiscipline,
+          ),
+        ),
+      ],
+    );
+
+    Widget main() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HeroCard(progress: log.progress(program), name: profile?.name),
+        const SizedBox(height: 16),
+        const CoachCard(),
+        const SizedBox(height: 16),
+        skills,
+      ],
+    );
+
+    const sideCards = <Widget>[
+      TodayRecordsCard(),
+      WeekStripCard(),
+      NextGoalCard(),
+      VolumeCard(),
+      FocusCard(),
+    ];
 
     return PageBody(
       title: 'Aujourd\'hui',
       subtitle: frDate(date),
+      trailing: wide ? null : _ProfileChip(profile: profile),
       children: [
-        if (clock.now().weekday == DateTime.friday) ...[
-          AppCard(
-            key: const Key('friday-banner'),
-            padding: const EdgeInsets.all(16),
-            glow: context.pal.accent,
-            onTap: () {
-              ref.read(statsTabProvider.notifier).select(1);
-              context.go(Routes.stats);
-            },
-            child: Row(
-              children: [
-                Icon(LucideIcons.clipboardCheck, color: context.pal.accentText),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'C\'est vendredi : Weekly Review',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      Text('Fais le bilan de ta semaine.'),
-                    ],
+        ...banner,
+        LayoutBuilder(
+          builder: (context, c) {
+            if (c.maxWidth >= 880) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: main()),
+                  const SizedBox(width: 20),
+                  SizedBox(
+                    width: 320,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final w in sideCards) ...[
+                          w,
+                          if (w is! TodayRecordsCard)
+                            const SizedBox(height: 16),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-                const Icon(LucideIcons.chevronRight),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                main(),
+                const SizedBox(height: 16),
+                for (final w in sideCards) ...[
+                  w,
+                  if (w is! TodayRecordsCard) const SizedBox(height: 16),
+                ],
               ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        Bento(
-          items: [
-            BentoItem(_HeroCard(progress: log.progress(program))),
-            BentoItem(
-              _DisciplineCard(
-                program: program,
-                checked: log.discipline,
-                onToggle: notifier.toggleDiscipline,
-              ),
-            ),
-            for (var i = 0; i < program.skills.length; i++)
-              BentoItem(
-                _SkillCard(
-                  skill: program.skills[i],
-                  repsOf: log.repsOf,
-                  onAdd: notifier.addReps,
-                ),
-                span: i == program.skills.length - 1 && i.isEven ? 2 : 1,
-              ),
-          ],
+            );
+          },
         ),
       ],
     );
   }
 }
 
+/// Avatar du profil actif en haut de l'écran (mobile) : ouvre le sélecteur.
+class _ProfileChip extends StatelessWidget {
+  const _ProfileChip({required this.profile});
+  final Profile? profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = this.profile;
+    if (profile == null) return const SizedBox.shrink();
+    return Semantics(
+      button: true,
+      label: 'Profil ${profile.name}',
+      child: GestureDetector(
+        key: const Key('profile-chip'),
+        onTap: () => showProfileSwitcher(context),
+        child: ProfileAvatar(
+          initial: profile.initial,
+          color: profile.color,
+          size: 44,
+        ),
+      ),
+    );
+  }
+}
+
 /// Anneau hero : % du jour, streak et temps restant avant minuit.
 class _HeroCard extends ConsumerWidget {
-  const _HeroCard({required this.progress});
+  const _HeroCard({required this.progress, this.name});
 
   final double progress;
+  final String? name;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,13 +198,14 @@ class _HeroCard extends ConsumerWidget {
     final pct = (progress * 100).round();
     final done = pct >= 100;
     return AppCard(
+      hero: true,
       glow: done ? p.accent : null,
       child: LayoutBuilder(
         builder: (context, c) => Row(
           children: [
             ProgressRing(
               value: progress,
-              size: (c.maxWidth * 0.5).clamp(110.0, 150.0),
+              size: (c.maxWidth * 0.5).clamp(110.0, 160.0),
               stroke: 13,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -115,12 +213,7 @@ class _HeroCard extends ConsumerWidget {
                   Text(
                     '$pct %',
                     key: const Key('hero-pct'),
-                    style: const TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1,
-                      fontFeatures: tabular,
-                    ),
+                    style: displayStyle(48, color: p.text, height: 0.95),
                   ),
                   Text(
                     'du jour',
@@ -134,6 +227,17 @@ class _HeroCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (name != null && name!.isNotEmpty) ...[
+                    Text(
+                      done
+                          ? 'JOURNÉE VALIDÉE, ${name!.toUpperCase()}.'
+                          : 'ON Y VA, ${name!.toUpperCase()}.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: displayStyle(24, color: p.accentText, height: 1.0),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   _Fact(
                     icon: LucideIcons.flame,
                     color: p.warning,
@@ -212,9 +316,11 @@ class _SkillCard extends StatelessWidget {
     required this.skill,
     required this.repsOf,
     required this.onAdd,
+    required this.records,
   });
 
   final Skill skill;
+  final Set<String> records;
   final int Function(String exerciseId) repsOf;
   final void Function(String exerciseId, int delta) onAdd;
 
@@ -246,6 +352,7 @@ class _SkillCard extends StatelessWidget {
               exercise: skill.exercises[i],
               reps: repsOf(skill.exercises[i].id),
               color: style.color,
+              isRecord: records.contains(skill.exercises[i].id),
               onAdd: (d) => onAdd(skill.exercises[i].id, d),
             ),
           ],

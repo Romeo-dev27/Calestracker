@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 /// Largeur maximale du contenu sur grand écran.
-const double kContentMaxWidth = 1100;
+const double kContentMaxWidth = 1240;
 
 /// Seuil mobile / tablette-desktop.
 const double kWideBreakpoint = 768;
@@ -54,12 +54,18 @@ class PageBody extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: theme.textTheme.headlineMedium),
+                          Text(
+                            title.toUpperCase(),
+                            style: theme.textTheme.headlineMedium,
+                          ),
                           if (subtitle != null) ...[
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text(
                               subtitle!,
-                              style: TextStyle(color: context.pal.muted),
+                              style: TextStyle(
+                                color: context.pal.muted,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ],
@@ -136,11 +142,15 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.onTap,
     this.glow,
+    this.hero = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+
+  /// Carte « affiche » : dégradé braise (le héros de l'écran).
+  final bool hero;
 
   /// Couleur de halo discret (élément actif / objectif atteint).
   final Color? glow;
@@ -153,9 +163,29 @@ class AppCard extends StatelessWidget {
       duration: const Duration(milliseconds: 300),
       decoration: BoxDecoration(
         color: p.surface,
+        gradient: hero
+            ? LinearGradient(
+                colors: p.isDark
+                    ? const [Color(0xFF2A1810), Color(0xFF151312)]
+                    : const [Color(0xFFFFE4D6), Color(0xFFFBF8F2)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : LinearGradient(
+                colors: [
+                  Color.lerp(p.surface, p.text, p.isDark ? 0.035 : 0)!,
+                  p.surface,
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
         borderRadius: radius,
         border: Border.all(
-          color: glow != null ? glow!.withValues(alpha: 0.45) : p.border,
+          color: glow != null
+              ? glow!.withValues(alpha: 0.5)
+              : hero
+              ? p.accent.withValues(alpha: 0.35)
+              : p.border,
         ),
         boxShadow: [
           if (glow != null && p.isDark)
@@ -195,6 +225,10 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // En clair, le texte est assombri pour rester lisible sur fond pâle.
+    final fg = context.pal.isDark
+        ? color
+        : Color.lerp(color, Colors.black, 0.5)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -205,7 +239,7 @@ class Pill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
+            Icon(icon, size: 12, color: fg),
             const SizedBox(width: 4),
           ],
           Text(
@@ -214,7 +248,7 @@ class Pill extends StatelessWidget {
               fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.3,
-              color: color,
+              color: fg,
             ),
           ),
         ],
@@ -340,10 +374,7 @@ class _RingPainter extends CustomPainter {
       startAngle: 0,
       endAngle: math.pi * 2,
       transform: const GradientRotation(-math.pi / 2),
-      colors: [
-        Color.lerp(color, Colors.white, 0.0)!.withValues(alpha: 0.65),
-        color,
-      ],
+      colors: [const Color(0xFFFFC247).withValues(alpha: 0.85), color],
     ).createShader(arcRect);
     if (glow) {
       canvas.drawArc(
@@ -427,4 +458,44 @@ class SectionLabel extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Avatar de profil : pastille colorée avec l'initiale.
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({
+    super.key,
+    required this.initial,
+    required this.color,
+    this.size = 36,
+  });
+
+  final String initial;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [color, Color.lerp(color, Colors.black, 0.35)!],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Text(
+        initial,
+        style: displayStyle(
+          size * 0.55,
+          color: color.computeLuminance() > 0.45
+              ? const Color(0xFF17130F)
+              : Colors.white,
+        ),
+      ),
+    );
+  }
 }

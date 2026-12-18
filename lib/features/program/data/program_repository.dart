@@ -9,13 +9,15 @@ import '../domain/program.dart';
 /// Accès au programme (interface : permet un faux stockage en test).
 abstract class ProgramStore {
   Program load();
+  Future<void> save(Program program);
 }
 
 class ProgramRepository implements ProgramStore {
-  ProgramRepository(this._box);
+  ProgramRepository(this._box, {this.prefix = ''});
 
   final Box<String> _box;
-  static const _key = 'program';
+  final String prefix;
+  String get _key => '${prefix}program';
 
   @override
   Program load() {
@@ -35,5 +37,6 @@ class ProgramRepository implements ProgramStore {
     return Program.defaults;
   }
 
+  @override
   Future<void> save(Program p) => _box.put(_key, jsonEncode(p.toJson()));
 }

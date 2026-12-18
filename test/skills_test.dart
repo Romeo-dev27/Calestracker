@@ -9,6 +9,8 @@ import 'package:calisthenics_app/features/today/data/day_repository.dart';
 import 'package:calisthenics_app/features/today/domain/day_log.dart';
 import 'package:calisthenics_app/features/today/presentation/today_providers.dart';
 import 'package:clock/clock.dart';
+import 'package:calisthenics_app/features/profile/presentation/profile_providers.dart';
+import 'helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +27,8 @@ class _Days implements DayStore {
 }
 
 class _Prog implements ProgramStore {
+  @override
+  Future<void> save(Program program) async {}
   @override
   Program load() => Program.defaults;
 }
@@ -114,6 +118,7 @@ void main() {
           overrides: [
             dayRepositoryProvider.overrideWithValue(_Days()),
             programRepositoryProvider.overrideWithValue(_Prog()),
+            profileRepositoryProvider.overrideWithValue(MemoryProfiles()),
             skillProgressRepositoryProvider.overrideWithValue(store),
           ],
           child: const CalisthenicsApp(),

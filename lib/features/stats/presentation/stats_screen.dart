@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/widgets/charts.dart';
 import '../../../core/widgets/ui.dart';
+import '../../records/presentation/records_card.dart';
 import '../../today/presentation/today_providers.dart';
 import '../domain/stats.dart';
 import 'stats_providers.dart';
@@ -187,6 +188,8 @@ class _OverviewState extends ConsumerState<_Overview> {
                 DaySummary(date: sel, log: days[dayKey(sel)], program: program),
                 span: 2,
               ),
+            const BentoItem(RecordsCard()),
+            const BentoItem(MilestonesCard()),
           ],
         ),
       ],

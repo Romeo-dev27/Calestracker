@@ -13,17 +13,23 @@ abstract class DayStore {
 
 /// Un jour = une entrée Hive "day:YYYY-MM-DD" contenant du JSON.
 class DayRepository implements DayStore {
-  DayRepository(this._box);
+  DayRepository(this._box, {this.prefix = ''});
 
   final Box<String> _box;
 
-  static String keyFor(String date) => 'day:$date';
+  /// Préfixe du profil (`user:ID:`) ; vide pour l'ancien format.
+  final String prefix;
+
+  static String keyFor(String date, {String prefix = ''}) =>
+      '${prefix}day:$date';
+
+  String get _dayPrefix => '${prefix}day:';
 
   static String encode(DayLog log) => jsonEncode(log.toJson());
 
   @override
   DayLog load(String date) {
-    final raw = _box.get(keyFor(date));
+    final raw = _box.get(keyFor(date, prefix: prefix));
     if (raw == null) return DayLog(date: date);
     try {
       return DayLog.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
@@ -35,11 +41,12 @@ class DayRepository implements DayStore {
   @override
   Map<String, DayLog> loadAll() => {
     for (final key in _box.keys.cast<String>().where(
-      (k) => k.startsWith('day:'),
+      (k) => k.startsWith(_dayPrefix),
     ))
-      key.substring(4): load(key.substring(4)),
+      key.substring(_dayPrefix.length): load(key.substring(_dayPrefix.length)),
   };
 
   @override
-  Future<void> save(DayLog log) => _box.put(keyFor(log.date), encode(log));
+  Future<void> save(DayLog log) =>
+      _box.put(keyFor(log.date, prefix: prefix), encode(log));
 }

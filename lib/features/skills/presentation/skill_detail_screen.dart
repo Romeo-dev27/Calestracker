@@ -75,7 +75,13 @@ class SkillDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     SlimBar(value: ratio, color: style.color, height: 8),
                     const SizedBox(height: 14),
-                    if (!mastered) ...[
+                    if (skill.steps.isEmpty)
+                      Text(
+                        'Cette figure n\'a pas encore d\'étapes. Ajoute-les dans '
+                        'Plus › Programme › ta figure › Étapes de progression.',
+                        style: TextStyle(color: p.muted),
+                      )
+                    else if (!mastered) ...[
                       Text(
                         skill.steps[current].name,
                         key: const Key('current-step'),

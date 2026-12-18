@@ -12,6 +12,8 @@ import 'package:calisthenics_app/features/stats/domain/stats.dart';
 import 'package:calisthenics_app/features/today/data/day_repository.dart';
 import 'package:calisthenics_app/features/today/domain/day_log.dart';
 import 'package:calisthenics_app/features/today/presentation/today_providers.dart';
+import 'package:calisthenics_app/features/profile/presentation/profile_providers.dart';
+import 'helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +29,8 @@ class _Days implements DayStore {
 }
 
 class _Prog implements ProgramStore {
+  @override
+  Future<void> save(Program program) async {}
   @override
   Program load() => Program.defaults;
 }
@@ -54,7 +58,7 @@ void main() {
   });
 
   test('palettes clair et sombre distinctes et lisibles', () {
-    expect(AppPalette.dark.background, const Color(0xFF09090B));
+    expect(AppPalette.dark.background, const Color(0xFF0C0B0A));
     expect(AppPalette.light.background, isNot(AppPalette.dark.background));
     expect(AppPalette.light.text.computeLuminance(), lessThan(0.05));
   });
@@ -73,6 +77,7 @@ void main() {
             overrides: [
               dayRepositoryProvider.overrideWithValue(_Days()),
               programRepositoryProvider.overrideWithValue(_Prog()),
+              profileRepositoryProvider.overrideWithValue(MemoryProfiles()),
               skillProgressRepositoryProvider.overrideWithValue(_Progress()),
             ],
             child: Consumer(
@@ -118,6 +123,7 @@ void main() {
         overrides: [
           dayRepositoryProvider.overrideWithValue(_Days()),
           programRepositoryProvider.overrideWithValue(_Prog()),
+          profileRepositoryProvider.overrideWithValue(MemoryProfiles()),
           skillProgressRepositoryProvider.overrideWithValue(_Progress()),
         ],
         child: const CalisthenicsApp(),

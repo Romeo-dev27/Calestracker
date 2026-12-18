@@ -119,3 +119,11 @@ npx vercel --prod
 ## Licences
 
 Police [Inter](https://rsms.me/inter/) sous licence SIL Open Font License 1.1.
+
+
+## v2 : identité « Ember & Chalk », profils locaux
+
+- **Identité** : obsidienne chaude + braise (`#FF5A2B`), papier craie en mode clair ; titres en Barlow Condensed, texte en Inter (polices embarquées dans `google_fonts/`, app 100 % hors ligne).
+- **Profils** : plusieurs personnes sur un même appareil, données isolées par préfixe Hive `user:<id>:` ; interface `AuthProfileRepository` prête pour un backend cloud.
+- **Migration** (schéma 1 → 2) : les anciennes clés `day:*`, `program`, `skill-progress` sont copiées dans le profil `default` puis supprimées (idempotent, testé).
+- **Programme éditable**, records personnels (PR) et jalons, coach « il te reste 3×10 ».

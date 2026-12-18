@@ -7,6 +7,10 @@ import 'package:calisthenics_app/features/program/domain/program.dart';
 import 'package:calisthenics_app/features/today/data/day_repository.dart';
 import 'package:calisthenics_app/features/today/domain/day_log.dart';
 import 'package:calisthenics_app/features/today/presentation/today_providers.dart';
+import 'package:calisthenics_app/features/profile/presentation/profile_providers.dart';
+import 'package:calisthenics_app/features/skills/presentation/skills_providers.dart';
+import 'package:calisthenics_app/features/today/presentation/widgets/exercise_tile.dart';
+import 'helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +28,8 @@ class _MemoryDays implements DayStore {
 }
 
 class _MemoryProgram implements ProgramStore {
+  @override
+  Future<void> save(Program program) async {}
   @override
   Program load() => Program.defaults;
 }
@@ -83,15 +89,23 @@ void main() {
         overrides: [
           dayRepositoryProvider.overrideWithValue(days),
           programRepositoryProvider.overrideWithValue(_MemoryProgram()),
+          profileRepositoryProvider.overrideWithValue(MemoryProfiles()),
+          skillProgressRepositoryProvider.overrideWithValue(
+            MemorySkillProgress(),
+          ),
         ],
         child: const CalisthenicsApp(),
       ),
     );
     await tester.pump();
     expect(find.text('0 / 50'), findsNWidgets(2)); // Pull-ups + Leg Raises
-    await tester.ensureVisible(find.text('+5').first);
+    final plus5 = find.descendant(
+      of: find.byType(ExerciseTile).first,
+      matching: find.text('+5'),
+    );
+    await tester.ensureVisible(plus5);
     await tester.pump();
-    await tester.tap(find.text('+5').first);
+    await tester.tap(plus5);
     await tester.pump();
     expect(find.text('5 / 50'), findsOneWidget);
     expect(days.saved.values.single.repsOf('pullups'), 5);

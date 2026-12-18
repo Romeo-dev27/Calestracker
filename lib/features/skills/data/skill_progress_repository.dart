@@ -12,10 +12,11 @@ abstract class SkillProgressStore {
 
 /// Stocké dans la box "program" sous la clé "skill-progress" (JSON).
 class SkillProgressRepository implements SkillProgressStore {
-  SkillProgressRepository(this._box);
+  SkillProgressRepository(this._box, {this.prefix = ''});
 
   final Box<String> _box;
-  static const _key = 'skill-progress';
+  final String prefix;
+  String get _key => '${prefix}skill-progress';
 
   @override
   SkillProgress load() {

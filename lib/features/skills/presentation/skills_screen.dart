@@ -66,6 +66,8 @@ class SkillsScreen extends ConsumerWidget {
                       Text(
                         mastered
                             ? 'Figure maîtrisée'
+                            : skill.steps.isEmpty
+                            ? 'Aucune étape : ajoute-en dans Plus › Programme'
                             : 'Étape actuelle : ${skill.steps[idx].name}',
                         style: TextStyle(color: p.muted),
                       ),

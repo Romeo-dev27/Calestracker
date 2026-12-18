@@ -4,32 +4,30 @@ import '../../program/data/program_repository.dart';
 import '../../program/domain/program.dart';
 import '../../skills/data/skill_progress_repository.dart';
 import '../../today/data/day_repository.dart';
-import '../../today/domain/day_log.dart';
 import '../domain/backup.dart';
 
 class BackupRepository {
   BackupRepository({
     required Box<String> daysBox,
     required Box<String> programBox,
+    this.prefix = '',
   }) : _days = daysBox,
        _program = programBox;
+
+  /// Préfixe du profil : une sauvegarde ne concerne que CE profil.
+  final String prefix;
 
   final Box<String> _days;
   final Box<String> _program;
 
   BackupData export() {
-    final repo = DayRepository(_days);
-    final logs = <DayLog>[
-      for (final key in _days.keys.cast<String>().where(
-        (k) => k.startsWith('day:'),
-      ))
-        repo.load(key.substring(4)),
-    ];
-    final Program program = ProgramRepository(_program).load();
+    final repo = DayRepository(_days, prefix: prefix);
+    final logs = repo.loadAll().values.toList();
+    final Program program = ProgramRepository(_program, prefix: prefix).load();
     return BackupData(
       program: program,
       days: logs,
-      skillProgress: SkillProgressRepository(_program).load(),
+      skillProgress: SkillProgressRepository(_program, prefix: prefix).load(),
     );
   }
 
@@ -39,11 +37,18 @@ class BackupRepository {
   Future<void> replaceWith(BackupData data) async {
     final entries = {
       for (final d in data.days)
-        DayRepository.keyFor(d.date): DayRepository.encode(d),
+        DayRepository.keyFor(d.date, prefix: prefix): DayRepository.encode(d),
     };
-    await _days.clear();
+    final dayPrefix = '${prefix}day:';
+    // Seules les journées de CE profil sont remplacées.
+    await _days.deleteAll(
+      _days.keys.cast<String>().where((k) => k.startsWith(dayPrefix)),
+    );
     await _days.putAll(entries);
-    await ProgramRepository(_program).save(data.program);
-    await SkillProgressRepository(_program).save(data.skillProgress);
+    await ProgramRepository(_program, prefix: prefix).save(data.program);
+    await SkillProgressRepository(
+      _program,
+      prefix: prefix,
+    ).save(data.skillProgress);
   }
 }
