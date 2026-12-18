@@ -91,25 +91,22 @@ Les tests couvrent : calcul de progression, streaks, résumé hebdomadaire, géo
 
 ## Déploiement Web sur Vercel
 
-Flutter n'est pas installé sur les serveurs de build de Vercel : le fichier `vercel.json` le télécharge pendant le build.
+Flutter n'est pas installé sur les serveurs de build de Vercel. Le build est donc fait par **GitHub Actions** (`.github/workflows/deploy-web.yml`) : à chaque push sur `main`, le workflow lance l'analyse et les tests, construit `build/web` et le publie sur la branche **`deploy`**. Vercel déploie cette branche telle quelle (fichiers statiques, aucun build côté Vercel). Aucun secret à configurer.
 
-### Méthode 1 — depuis GitHub (déploiement automatique)
+1. Pousse le projet sur GitHub (branche `main`) et attends la fin du workflow (onglet **Actions**, environ 5 minutes la première fois). La branche `deploy` apparaît.
+2. Sur [vercel.com/new](https://vercel.com/new), importe le dépôt `Calestracker`. **Framework Preset : Other**, laisse les commandes vides.
+3. Dans **Settings → Git**, mets **Production Branch** sur `deploy`, puis redéploie (ou relance le workflow depuis l'onglet Actions : *Run workflow*).
+4. Ouvre l'URL `https://….vercel.app` sur ton téléphone.
 
-1. Pousse le projet sur GitHub.
-2. Sur [vercel.com/new](https://vercel.com/new), importe le dépôt.
-3. **Framework Preset : Other**. Ne change rien d'autre : `vercel.json` fournit les commandes d'installation et de build et le dossier de sortie `build/web`.
-4. Clique sur **Deploy**. Chaque `git push` sur la branche principale redéploie l'app.
+`vercel.json` à la racine désactive les déploiements de `main` (rien à construire sur cette branche) ; la config de la branche `deploy` vient de `tool/vercel.deploy.json`.
 
-### Méthode 2 — build local puis envoi du dossier
+### Alternative sans CI : envoi du build local
 
 ```bash
 flutter build web --release
-npm i -g vercel
 cd build/web
-vercel --prod
+npx vercel --prod
 ```
-
-Réponds aux questions (nouveau projet, nom `calestracker`, dossier `./`). C'est un site statique : aucune configuration serveur n'est nécessaire (le routage utilise le `#` dans l'URL).
 
 > Les données sont stockées dans le navigateur (IndexedDB) **par appareil et par adresse**. Pense à utiliser l'export JSON pour sauvegarder ou changer d'appareil.
 

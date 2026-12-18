@@ -1,0 +1,44 @@
+name: Build Web et publier sur la branche deploy
+
+# À chaque push sur main : analyse, tests, build Web, puis publication du
+# dossier build/web sur la branche "deploy". Vercel déploie cette branche
+# telle quelle (fichiers statiques, aucun build côté Vercel).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.0
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release
+
+      - name: Publier build/web sur la branche deploy
+        run: |
+          cp tool/vercel.deploy.json build/web/vercel.json
+          cd build/web
+          git init -b deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy ${GITHUB_SHA}"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" deploy
