@@ -1,0 +1,5 @@
+{
+  "installCommand": "[ -d flutter ] || (curl -sSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.35.0-stable.tar.xz | tar xJ); flutter/bin/flutter --version",
+  "buildCommand": "flutter/bin/flutter build web --release",
+  "outputDirectory": "build/web"
+}
