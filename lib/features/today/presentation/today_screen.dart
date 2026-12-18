@@ -16,6 +16,7 @@ import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/profile_switcher.dart';
 import 'today_providers.dart';
 import 'widgets/exercise_tile.dart';
+import 'widgets/level_cards.dart';
 import 'widgets/today_side.dart';
 
 class TodayScreen extends ConsumerWidget {
@@ -30,6 +31,7 @@ class TodayScreen extends ConsumerWidget {
     final notifier = ref.read(todayProvider.notifier);
     final date = dateFromKey(log.date);
     final wide = isWide(context);
+    final level = ref.watch(levelProvider);
 
     final banner = clock.now().weekday == DateTime.friday
         ? <Widget>[
@@ -94,18 +96,27 @@ class TodayScreen extends ConsumerWidget {
       children: [
         _HeroCard(progress: log.progress(program), name: profile?.name),
         const SizedBox(height: 16),
+        if (level == Level.beginner) ...const [
+          WarmupCard(),
+          SizedBox(height: 16),
+          TechniqueFocusCard(),
+          SizedBox(height: 16),
+        ],
         const CoachCard(),
         const SizedBox(height: 16),
         skills,
       ],
     );
 
-    const sideCards = <Widget>[
-      TodayRecordsCard(),
-      WeekStripCard(),
-      NextGoalCard(),
-      VolumeCard(),
-      FocusCard(),
+    final sideCards = <Widget>[
+      const TodayRecordsCard(),
+      if (level == Level.advanced) const PrWatchCard(),
+      if (level == Level.intermediate) const ReadinessCard(),
+      const WeekStripCard(),
+      const NextGoalCard(),
+      if (level == Level.advanced) const OverloadCard(),
+      if (level != Level.beginner) const VolumeCard(),
+      const FocusCard(),
     ];
 
     return PageBody(

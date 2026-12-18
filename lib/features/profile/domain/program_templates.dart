@@ -1,4 +1,5 @@
 import '../../program/domain/program.dart';
+import '../../skills/domain/skill_guides.dart';
 import 'profile.dart';
 
 /// Construit le programme initial d'un nouveau profil à partir de son niveau
@@ -11,7 +12,10 @@ abstract final class ProgramTemplates {
         Skill(
           id: s.id,
           name: s.name,
-          steps: s.steps,
+          steps: [
+            if (level == Level.beginner) ...?kBeginnerLeadSteps[s.id],
+            ...s.steps,
+          ],
           exercises: [
             for (final e in s.exercises)
               Exercise(

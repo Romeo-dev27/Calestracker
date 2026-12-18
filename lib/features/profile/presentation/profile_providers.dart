@@ -104,3 +104,11 @@ final profilePrefixProvider = Provider<String>(
     ref.watch(activeProfileProvider.select((p) => p?.id)) ?? 'none',
   ),
 );
+
+/// Niveau du profil actif : pilote l'expérience adaptative (Skills, Today).
+/// Sans profil, on garde l'interface « Avancé » d'origine.
+final levelProvider = Provider<Level>(
+  (ref) =>
+      ref.watch(activeProfileProvider.select((p) => p?.level)) ??
+      Level.advanced,
+);

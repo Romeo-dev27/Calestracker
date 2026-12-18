@@ -8,11 +8,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
+import '../../profile/domain/profile.dart';
+import '../../profile/presentation/profile_providers.dart';
 import '../../program/domain/program.dart';
 import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
 import '../../today/presentation/today_providers.dart';
+import '../../timer/domain/timer_state.dart';
+import '../../timer/presentation/timer_providers.dart';
+import '../domain/skill_guides.dart';
+import '../domain/skill_insights.dart';
 import '../domain/skill_progress.dart';
+import '../widgets/form_reminder.dart';
+import '../widgets/step_guide_card.dart';
 import 'skills_providers.dart';
 
 class SkillDetailScreen extends ConsumerWidget {
@@ -35,6 +43,23 @@ class SkillDetailScreen extends ConsumerWidget {
     final p = context.pal;
     final style = SkillStyle.of(skill.id);
     final ratio = skill.steps.isEmpty ? 0.0 : current / skill.steps.length;
+    final level = ref.watch(levelProvider);
+    final beginner = level == Level.beginner;
+    final readiness = level == Level.intermediate
+        ? skillReadiness(
+            skill,
+            progress,
+            ref.watch(allDaysProvider),
+            clock.now(),
+          )
+        : null;
+
+    void testPosture(StepGuide g) {
+      final t = ref.read(timerProvider.notifier);
+      t.setMode(TimerMode.hold);
+      t.setHoldKind(g.hold!);
+      context.go(Routes.timer);
+    }
 
     return PageBody(
       title: skill.name,
@@ -74,6 +99,10 @@ class SkillDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     SlimBar(value: ratio, color: style.color, height: 8),
+                    if (readiness != null) ...[
+                      const SizedBox(height: 12),
+                      _ReadinessRow(value: readiness, color: style.color),
+                    ],
                     const SizedBox(height: 14),
                     if (skill.steps.isEmpty)
                       Text(
@@ -94,15 +123,16 @@ class SkillDetailScreen extends ConsumerWidget {
                       ),
                       Text(skill.steps[current].prerequisite),
                       const SizedBox(height: 16),
-                      SizedBox(
-                        height: 48,
-                        child: FilledButton.icon(
-                          key: const Key('validate-step'),
-                          onPressed: () => notifier.validateCurrent(skill),
-                          icon: const Icon(LucideIcons.check, size: 18),
-                          label: const Text('Valider cette étape'),
+                      if (!beginner)
+                        SizedBox(
+                          height: 48,
+                          child: FilledButton.icon(
+                            key: const Key('validate-step'),
+                            onPressed: () => notifier.validateCurrent(skill),
+                            icon: const Icon(LucideIcons.check, size: 18),
+                            label: const Text('Valider cette étape'),
+                          ),
                         ),
-                      ),
                     ] else
                       Text(
                         'Bravo, toutes les étapes sont validées.',
@@ -117,40 +147,66 @@ class SkillDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              span: beginner ? 2 : 1,
             ),
-            BentoItem(
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Prérequis par étape',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    for (var i = 0; i < skill.steps.length; i++)
-                      _StepRow(
-                        step: skill.steps[i],
-                        color: style.color,
-                        state: progress.isValidated(skill.steps[i])
-                            ? _StepState.done
-                            : i == current
-                            ? _StepState.current
-                            : _StepState.locked,
-                        date: progress.validated[skill.steps[i].id],
-                        isLast: i == skill.steps.length - 1,
-                        // Cocher l'étape en cours la valide, décocher la
-                        // dernière validée l'annule.
-                        onTap: i == current
-                            ? () => notifier.validateCurrent(skill)
-                            : i == current - 1
-                            ? () => notifier.undoLast(skill)
-                            : null,
+            if (beginner)
+              for (var i = 0; i < skill.steps.length; i++)
+                BentoItem(
+                  StepGuideCard(
+                    step: skill.steps[i],
+                    index: i,
+                    color: style.color,
+                    status: progress.isValidated(skill.steps[i])
+                        ? StepStatus.done
+                        : i == current
+                        ? StepStatus.current
+                        : StepStatus.locked,
+                    onTest: guideFor(skill.steps[i]).isHold
+                        ? () => testPosture(guideFor(skill.steps[i]))
+                        : null,
+                    onMaster: () => notifier.validateCurrent(skill),
+                  ),
+                ),
+            if (!beginner)
+              BentoItem(
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Prérequis par étape',
+                        style: theme.textTheme.titleMedium,
                       ),
-                  ],
+                      const SizedBox(height: 8),
+                      for (var i = 0; i < skill.steps.length; i++)
+                        _StepRow(
+                          step: skill.steps[i],
+                          color: style.color,
+                          state: progress.isValidated(skill.steps[i])
+                              ? _StepState.done
+                              : i == current
+                              ? _StepState.current
+                              : _StepState.locked,
+                          date: progress.validated[skill.steps[i].id],
+                          isLast: i == skill.steps.length - 1,
+                          footer: readiness != null && i >= current
+                              ? FormReminder(
+                                  step: skill.steps[i],
+                                  color: style.color,
+                                )
+                              : null,
+                          // Cocher l'étape en cours la valide, décocher la
+                          // dernière validée l'annule.
+                          onTap: i == current
+                              ? () => notifier.validateCurrent(skill)
+                              : i == current - 1
+                              ? () => notifier.undoLast(skill)
+                              : null,
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             BentoItem(
               _EvolutionChart(skill: skill, color: style.color),
               span: 2,
@@ -172,6 +228,7 @@ class _StepRow extends StatelessWidget {
     required this.isLast,
     this.date,
     this.onTap,
+    this.footer,
   });
 
   final ProgressionStep step;
@@ -180,6 +237,7 @@ class _StepRow extends StatelessWidget {
   final String? date;
   final bool isLast;
   final VoidCallback? onTap;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +247,7 @@ class _StepRow extends StatelessWidget {
       _StepState.current => (LucideIcons.circleDot, color),
       _StepState.locked => (LucideIcons.lock, p.muted),
     };
-    return InkWell(
+    final row = InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
@@ -224,6 +282,56 @@ class _StepRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (footer == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [row, footer!],
+    );
+  }
+}
+
+/// Préparation estimée à la figure (niveau Intermédiaire).
+class _ReadinessRow extends StatelessWidget {
+  const _ReadinessRow({required this.value, required this.color});
+
+  final double value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Column(
+      key: const Key('readiness'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(LucideIcons.gauge, size: 16, color: p.accentText),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Préparation à la figure',
+                style: TextStyle(color: p.muted, fontSize: 13),
+              ),
+            ),
+            Text(
+              '${(value * 100).round()} %',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: p.accentText,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SlimBar(value: value, color: p.accent, height: 5),
+        const SizedBox(height: 4),
+        Text(
+          'Étapes validées + volume récent sur tes exercices de progression.',
+          style: TextStyle(color: p.muted, fontSize: 11),
+        ),
+      ],
     );
   }
 }

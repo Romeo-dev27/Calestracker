@@ -3,7 +3,10 @@ enum TimerMode { rest, hold }
 /// Exercices de tenue (secondes).
 enum HoldKind {
   frontLever('front-lever', 'Front Lever'),
-  handstand('handstand', 'Handstand');
+  handstand('handstand', 'Handstand'),
+  deadHang('dead-hang', 'Dead Hang'),
+  frogStand('frog-stand', 'Frog Stand'),
+  hollowBody('hollow-body', 'Hollow Body');
 
   const HoldKind(this.id, this.label);
   final String id;
