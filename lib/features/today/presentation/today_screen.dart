@@ -1,11 +1,15 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui.dart';
+import '../../program/domain/program.dart';
+import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
 import 'today_providers.dart';
 import 'widgets/exercise_tile.dart';
@@ -18,78 +22,183 @@ class TodayScreen extends ConsumerWidget {
     final program = ref.watch(programProvider);
     final log = ref.watch(todayProvider);
     final notifier = ref.read(todayProvider.notifier);
-    final progress = log.progress(program);
-    final theme = Theme.of(context);
+    final date = dateFromKey(log.date);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return PageBody(
+      title: 'Aujourd\'hui',
+      subtitle: frDate(date),
       children: [
-        Text('Aujourd\'hui', style: theme.textTheme.headlineMedium),
-        const SizedBox(height: 2),
-        Text(log.date, style: const TextStyle(color: AppColors.textMuted)),
-        const SizedBox(height: 16),
         if (clock.now().weekday == DateTime.friday) ...[
-          Card(
-            child: ListTile(
-              key: const Key('friday-banner'),
-              leading: const Icon(
-                LucideIcons.clipboardCheck,
-                color: AppColors.accent,
-              ),
-              title: const Text('C\'est vendredi : Weekly Review'),
-              subtitle: const Text('Fais le bilan de ta semaine.'),
-              trailing: const Icon(LucideIcons.chevronRight),
-              onTap: () {
-                ref.read(statsTabProvider.notifier).select(1);
-                context.go(Routes.stats);
-              },
+          AppCard(
+            key: const Key('friday-banner'),
+            padding: const EdgeInsets.all(16),
+            glow: context.pal.accent,
+            onTap: () {
+              ref.read(statsTabProvider.notifier).select(1);
+              context.go(Routes.stats);
+            },
+            child: Row(
+              children: [
+                Icon(LucideIcons.clipboardCheck, color: context.pal.accentText),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'C\'est vendredi : Weekly Review',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text('Fais le bilan de ta semaine.'),
+                    ],
+                  ),
+                ),
+                const Icon(LucideIcons.chevronRight),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
         ],
-        _GlobalProgress(value: progress),
-        const SizedBox(height: 16),
-        for (final skill in program.skills) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+        Bento(
+          items: [
+            BentoItem(_HeroCard(progress: log.progress(program))),
+            BentoItem(
+              _DisciplineCard(
+                program: program,
+                checked: log.discipline,
+                onToggle: notifier.toggleDiscipline,
+              ),
+            ),
+            for (var i = 0; i < program.skills.length; i++)
+              BentoItem(
+                _SkillCard(
+                  skill: program.skills[i],
+                  repsOf: log.repsOf,
+                  onAdd: notifier.addReps,
+                ),
+                span: i == program.skills.length - 1 && i.isEven ? 2 : 1,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Anneau hero : % du jour, streak et temps restant avant minuit.
+class _HeroCard extends ConsumerWidget {
+  const _HeroCard({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.pal;
+    final streak = ref.watch(streakProvider).current;
+    final now = clock.now();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final left = midnight.difference(now);
+    final pct = (progress * 100).round();
+    final done = pct >= 100;
+    return AppCard(
+      glow: done ? p.accent : null,
+      child: LayoutBuilder(
+        builder: (context, c) => Row(
+          children: [
+            ProgressRing(
+              value: progress,
+              size: (c.maxWidth * 0.5).clamp(110.0, 150.0),
+              stroke: 13,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(skill.name, style: theme.textTheme.titleMedium),
-                  for (final e in skill.exercises)
-                    ExerciseTile(
-                      exercise: e,
-                      reps: log.repsOf(e.id),
-                      onAdd: (d) => notifier.addReps(e.id, d),
+                  Text(
+                    '$pct %',
+                    key: const Key('hero-pct'),
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                      fontFeatures: tabular,
                     ),
+                  ),
+                  Text(
+                    'du jour',
+                    style: TextStyle(color: p.muted, fontSize: 12),
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text('Discipline', style: theme.textTheme.titleMedium),
-                ),
-                for (final d in program.discipline)
-                  CheckboxListTile(
-                    value: log.discipline.contains(d.id),
-                    onChanged: (_) => notifier.toggleDiscipline(d.id),
-                    title: Text(d.label),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: AppColors.accent,
-                    checkColor: AppColors.background,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Fact(
+                    icon: LucideIcons.flame,
+                    color: p.warning,
+                    value: '$streak ${streak > 1 ? 'jours' : 'jour'}',
+                    label: 'Streak actuel',
                   ),
-              ],
+                  const SizedBox(height: 14),
+                  _Fact(
+                    icon: LucideIcons.hourglass,
+                    color: p.muted,
+                    value: '${left.inHours} h ${left.inMinutes % 60} min',
+                    label: 'Avant minuit',
+                  ),
+                ],
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({
+    required this.icon,
+    required this.color,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    fontFeatures: tabular,
+                  ),
+                ),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: context.pal.muted, fontSize: 12),
+              ),
+            ],
           ),
         ),
       ],
@@ -97,51 +206,161 @@ class TodayScreen extends ConsumerWidget {
   }
 }
 
-class _GlobalProgress extends StatelessWidget {
-  const _GlobalProgress({required this.value});
+/// Carte d'un Skill : badge, exercices et boutons de saisie rapide.
+class _SkillCard extends StatelessWidget {
+  const _SkillCard({
+    required this.skill,
+    required this.repsOf,
+    required this.onAdd,
+  });
 
-  final double value;
+  final Skill skill;
+  final int Function(String exerciseId) repsOf;
+  final void Function(String exerciseId, int delta) onAdd;
 
   @override
   Widget build(BuildContext context) {
-    final pct = (value * 100).round();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    final style = SkillStyle.of(skill.id);
+    final allDone = skill.exercises.every((e) => repsOf(e.id) >= e.dailyTarget);
+    return AppCard(
+      glow: allDone ? context.pal.accent : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  skill.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Pill(style.badge, color: style.color),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < skill.exercises.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: context.pal.border),
+            ExerciseTile(
+              exercise: skill.exercises[i],
+              reps: repsOf(skill.exercises[i].id),
+              color: style.color,
+              onAdd: (d) => onAdd(skill.exercises[i].id, d),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DisciplineCard extends StatelessWidget {
+  const _DisciplineCard({
+    required this.program,
+    required this.checked,
+    required this.onToggle,
+  });
+
+  final Program program;
+  final Set<String> checked;
+  final void Function(String id) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final count = program.discipline
+        .where((d) => checked.contains(d.id))
+        .length;
+    final total = program.discipline.length;
+    return AppCard(
+      glow: total > 0 && count == total ? p.accent : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Discipline',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Pill('$count/$total validés', color: p.accentText),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final d in program.discipline)
+            _DisciplineChip(
+              label: d.label,
+              on: checked.contains(d.id),
+              onTap: () => onToggle(d.id),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DisciplineChip extends StatelessWidget {
+  const _DisciplineChip({
+    required this.label,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        checked: on,
+        label: label,
+        child: PressScale(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: on ? p.accentSoft : p.surfaceHigh,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: on ? p.accent.withValues(alpha: 0.5) : p.border,
+              ),
+            ),
+            child: Row(
               children: [
-                Text(
-                  '$pct %',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    on ? LucideIcons.circleCheck : LucideIcons.circle,
+                    key: ValueKey(on),
+                    size: 22,
+                    color: on ? p.accentText : p.muted,
                   ),
                 ),
-                const SizedBox(width: 8),
-                const Text(
-                  'de la journée',
-                  style: TextStyle(color: AppColors.textMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: on ? p.text : p.muted,
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: value),
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-                builder: (_, v, __) => LinearProgressIndicator(
-                  value: v,
-                  minHeight: 10,
-                  backgroundColor: AppColors.surfaceHigh,
-                  color: AppColors.accent,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

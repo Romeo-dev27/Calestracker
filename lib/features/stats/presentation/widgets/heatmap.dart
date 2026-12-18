@@ -58,7 +58,8 @@ int heatLevel(DayLog? log, Program p) {
 }
 
 /// Calendrier façon GitHub Contributions, dessiné à la main.
-class Heatmap extends StatelessWidget {
+/// Survol (desktop) : infobulle élégante ; toucher : sélection du jour.
+class Heatmap extends StatefulWidget {
   const Heatmap({
     super.key,
     required this.grid,
@@ -77,20 +78,117 @@ class Heatmap extends StatelessWidget {
   final ValueChanged<DateTime> onSelect;
 
   @override
+  State<Heatmap> createState() => _HeatmapState();
+}
+
+class _HeatmapState extends State<Heatmap> {
+  int? _hover;
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (d) {
-        final i = grid.indexAt(d.localPosition);
-        if (i != null) onSelect(grid.dateOf(i));
+    final g = widget.grid;
+    final p = context.pal;
+    final hover = _hover;
+    return MouseRegion(
+      onHover: (e) {
+        final i = g.indexAt(e.localPosition);
+        if (i != _hover) setState(() => _hover = i);
       },
-      child: CustomPaint(
-        size: Size(grid.width, grid.height),
-        painter: _HeatmapPainter(grid, days, program, today, selected),
+      onExit: (_) => setState(() => _hover = null),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) {
+          final i = g.indexAt(d.localPosition);
+          if (i != null) widget.onSelect(g.dateOf(i));
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CustomPaint(
+              size: Size(g.width, g.height),
+              painter: _HeatmapPainter(
+                g,
+                widget.days,
+                widget.program,
+                widget.today,
+                widget.selected,
+                p,
+              ),
+            ),
+            if (hover != null) _tooltip(g, hover, p),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tooltip(HeatmapGrid g, int i, AppPalette p) {
+    final date = g.dateOf(i);
+    final log = widget.days[dayKey(date)];
+    final pct = log == null ? 0 : (log.progress(widget.program) * 100).round();
+    final o = g.originOf(i);
+    return Positioned(
+      left: (o.dx - 40).clamp(0.0, g.width - 110),
+      top: o.dy - 40,
+      child: IgnorePointer(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: p.surfaceHigh,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: p.border),
+            boxShadow: const [
+              BoxShadow(color: Color(0x33000000), blurRadius: 12),
+            ],
+          ),
+          child: Text(
+            '${frDate(date)} · $pct %',
+            style: TextStyle(
+              color: p.text,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              fontFeatures: tabular,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
+
+/// Légende « Moins … Plus ».
+class HeatmapLegend extends StatelessWidget {
+  const HeatmapLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text('Moins', style: TextStyle(color: p.muted, fontSize: 11)),
+        const SizedBox(width: 6),
+        for (var l = 0; l <= 4; l++)
+          Container(
+            width: 12,
+            height: 12,
+            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+            decoration: BoxDecoration(
+              color: _heatColor(p, l),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        const SizedBox(width: 6),
+        Text('Plus', style: TextStyle(color: p.muted, fontSize: 11)),
+      ],
+    );
+  }
+}
+
+const _alphas = [0.0, 0.3, 0.5, 0.75, 1.0];
+
+Color _heatColor(AppPalette p, int level) =>
+    level == 0 ? p.surfaceHigh : p.accent.withValues(alpha: _alphas[level]);
 
 class _HeatmapPainter extends CustomPainter {
   _HeatmapPainter(
@@ -99,6 +197,7 @@ class _HeatmapPainter extends CustomPainter {
     this.program,
     this.today,
     this.selected,
+    this.pal,
   );
 
   final HeatmapGrid grid;
@@ -106,8 +205,7 @@ class _HeatmapPainter extends CustomPainter {
   final Program program;
   final DateTime today;
   final DateTime? selected;
-
-  static const _alphas = [0.0, 0.3, 0.5, 0.75, 1.0];
+  final AppPalette pal;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -122,20 +220,20 @@ class _HeatmapPainter extends CustomPainter {
       final o = grid.originOf(i);
       final rect = RRect.fromRectAndRadius(
         Rect.fromLTWH(o.dx, o.dy, HeatmapGrid.cell, HeatmapGrid.cell),
-        const Radius.circular(3),
+        const Radius.circular(4),
       );
       final future = date.isAfter(todayDate);
       final level = future ? 0 : heatLevel(days[dayKey(date)], program);
-      fill.color = level == 0
-          ? AppColors.surfaceHigh.withValues(alpha: future ? 0.45 : 1)
-          : AppColors.accent.withValues(alpha: _alphas[level]);
+      fill.color = future
+          ? pal.surfaceHigh.withValues(alpha: 0.45)
+          : _heatColor(pal, level);
       canvas.drawRRect(rect, fill);
       if (date == todayDate) {
-        stroke.color = AppColors.textMuted;
+        stroke.color = pal.muted;
         canvas.drawRRect(rect, stroke);
       }
       if (selected == date) {
-        stroke.color = AppColors.textPrimary;
+        stroke.color = pal.text;
         canvas.drawRRect(rect.inflate(1), stroke);
       }
       if (date.month != lastMonth && (date.day <= 7)) {
@@ -143,7 +241,7 @@ class _HeatmapPainter extends CustomPainter {
         final tp = TextPainter(
           text: TextSpan(
             text: frMonthShort(date.month),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+            style: TextStyle(color: pal.muted, fontSize: 10),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -157,5 +255,6 @@ class _HeatmapPainter extends CustomPainter {
       old.days != days ||
       old.selected != selected ||
       old.today != today ||
-      old.program != program;
+      old.program != program ||
+      old.pal != pal;
 }

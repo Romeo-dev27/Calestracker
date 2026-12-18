@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/widgets/charts.dart';
+import '../../../core/widgets/ui.dart';
 import '../../today/presentation/today_providers.dart';
 import '../domain/stats.dart';
 import 'stats_providers.dart';
@@ -18,11 +20,10 @@ class StatsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(statsTabProvider);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return PageBody(
+      title: 'Stats',
+      subtitle: 'Ta progression, semaine après semaine',
       children: [
-        Text('Stats', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 16),
         SegmentedButton<int>(
           showSelectedIcon: false,
           segments: const [
@@ -82,67 +83,112 @@ class _OverviewState extends ConsumerState<_Overview> {
     final program = ref.watch(programProvider);
     final now = clock.now();
     final sel = _selected;
+    final p = context.pal;
+    final totals = weeklyTotals(days, program, now);
+    final thisWeek = weekStart(now);
+    final labels = [
+      for (var w = 7; w >= 0; w--)
+        () {
+          final d = addDays(thisWeek, -7 * w);
+          return '${d.day}/${d.month}';
+        }(),
+    ];
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _StreakCard(
+        Bento(
+          items: [
+            BentoItem(
+              _StreakCard(
                 icon: LucideIcons.flame,
+                color: p.warning,
                 label: 'Streak actuel',
                 value: streak.current,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StreakCard(
+            BentoItem(
+              _StreakCard(
                 icon: LucideIcons.trophy,
+                color: p.accentText,
                 label: 'Meilleur streak',
                 value: streak.best,
               ),
             ),
+            BentoItem(
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Volume hebdomadaire',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'Reps totales sur les 8 dernières semaines',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 16),
+                    VolumeBars(
+                      key: const Key('volume-chart'),
+                      values: totals,
+                      labels: labels,
+                    ),
+                  ],
+                ),
+              ),
+              span: 2,
+            ),
+            BentoItem(
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$kProgramYear',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        const HeatmapLegend(),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      controller: _scroll,
+                      scrollDirection: Axis.horizontal,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 34, right: 8),
+                        child: Heatmap(
+                          key: const Key('heatmap'),
+                          grid: _grid,
+                          days: days,
+                          program: program,
+                          today: now,
+                          selected: sel,
+                          onSelect: (d) => setState(() => _selected = d),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Touche une case pour voir le détail du jour.',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              span: 2,
+            ),
+            if (sel != null)
+              BentoItem(
+                DaySummary(date: sel, log: days[dayKey(sel)], program: program),
+                span: 2,
+              ),
           ],
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$kProgramYear',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  controller: _scroll,
-                  scrollDirection: Axis.horizontal,
-                  child: Heatmap(
-                    key: const Key('heatmap'),
-                    grid: _grid,
-                    days: days,
-                    program: program,
-                    today: now,
-                    selected: sel,
-                    onSelect: (d) => setState(() => _selected = d),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Touche une case pour voir le détail du jour.',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (sel != null) ...[
-          const SizedBox(height: 12),
-          DaySummary(date: sel, log: days[dayKey(sel)], program: program),
-        ],
       ],
     );
   }
@@ -151,36 +197,51 @@ class _OverviewState extends ConsumerState<_Overview> {
 class _StreakCard extends StatelessWidget {
   const _StreakCard({
     required this.icon,
+    required this.color,
     required this.label,
     required this.value,
   });
 
   final IconData icon;
+  final Color color;
   final String label;
   final int value;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: AppColors.accent),
-            const SizedBox(height: 8),
-            Text(
-              '$value ${value > 1 ? 'jours' : 'jour'}',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    return AppCard(
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
             ),
-            Text(
-              label,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            child: Icon(icon, size: 22, color: color),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$value ${value > 1 ? 'jours' : 'jour'}',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: tabular,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: TextStyle(color: context.pal.muted, fontSize: 12),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

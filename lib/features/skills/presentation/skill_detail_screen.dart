@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui.dart';
 import '../../program/domain/program.dart';
 import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
@@ -31,110 +32,124 @@ class SkillDetailScreen extends ConsumerWidget {
     final current = progress.currentIndex(skill);
     final mastered = progress.isMastered(skill);
     final theme = Theme.of(context);
+    final p = context.pal;
+    final style = SkillStyle.of(skill.id);
+    final ratio = skill.steps.isEmpty ? 0.0 : current / skill.steps.length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 24),
+    return PageBody(
+      title: skill.name,
+      subtitle: 'Arbre de progression',
+      trailing: IconButton.filledTonal(
+        tooltip: 'Retour',
+        onPressed: () => context.go(Routes.skills),
+        icon: const Icon(LucideIcons.chevronLeft),
+      ),
       children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Retour',
-              onPressed: () => context.go(Routes.skills),
-              icon: const Icon(LucideIcons.chevronLeft),
-            ),
-            Expanded(
-              child: Text(skill.name, style: theme.textTheme.titleLarge),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        mastered ? 'Figure maîtrisée' : 'Étape actuelle',
-                        style: const TextStyle(color: AppColors.textMuted),
-                      ),
-                      const SizedBox(height: 4),
-                      if (!mastered) ...[
+        Bento(
+          items: [
+            BentoItem(
+              AppCard(
+                glow: mastered ? p.accent : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Pill(style.badge, color: style.color),
+                        const SizedBox(width: 8),
                         Text(
-                          skill.steps[current].name,
-                          key: const Key('current-step'),
-                          style: theme.textTheme.titleLarge,
+                          mastered ? 'Figure maîtrisée' : 'Étape actuelle',
+                          style: TextStyle(color: p.muted),
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Prérequis pour valider',
+                        const Spacer(),
+                        Text(
+                          '${(ratio * 100).round()} %',
                           style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: style.color,
+                            fontFeatures: tabular,
                           ),
                         ),
-                        Text(skill.steps[current].prerequisite),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          height: 48,
-                          child: FilledButton.icon(
-                            key: const Key('validate-step'),
-                            onPressed: () => notifier.validateCurrent(skill),
-                            icon: const Icon(LucideIcons.check, size: 18),
-                            label: const Text('Valider cette étape'),
-                          ),
-                        ),
-                      ] else
-                        Text(
-                          'Bravo, toutes les étapes sont validées.',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      if (current > 0)
-                        TextButton(
-                          key: const Key('undo-step'),
-                          onPressed: () => notifier.undoLast(skill),
-                          child: const Text('Annuler la dernière validation'),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SlimBar(value: ratio, color: style.color, height: 8),
+                    const SizedBox(height: 14),
+                    if (!mastered) ...[
                       Text(
-                        'Arbre de progression',
-                        style: theme.textTheme.titleMedium,
+                        skill.steps[current].name,
+                        key: const Key('current-step'),
+                        style: theme.textTheme.titleLarge,
                       ),
                       const SizedBox(height: 8),
-                      for (var i = 0; i < skill.steps.length; i++)
-                        _StepRow(
-                          step: skill.steps[i],
-                          state: progress.isValidated(skill.steps[i])
-                              ? _StepState.done
-                              : i == current
-                              ? _StepState.current
-                              : _StepState.locked,
-                          date: progress.validated[skill.steps[i].id],
-                          isLast: i == skill.steps.length - 1,
+                      Text(
+                        'Prérequis pour valider',
+                        style: TextStyle(color: p.muted, fontSize: 12),
+                      ),
+                      Text(skill.steps[current].prerequisite),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          key: const Key('validate-step'),
+                          onPressed: () => notifier.validateCurrent(skill),
+                          icon: const Icon(LucideIcons.check, size: 18),
+                          label: const Text('Valider cette étape'),
                         ),
-                    ],
-                  ),
+                      ),
+                    ] else
+                      Text(
+                        'Bravo, toutes les étapes sont validées.',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    if (current > 0)
+                      TextButton(
+                        key: const Key('undo-step'),
+                        onPressed: () => notifier.undoLast(skill),
+                        child: const Text('Annuler la dernière validation'),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              _EvolutionChart(skill: skill),
-            ],
-          ),
+            ),
+            BentoItem(
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Prérequis par étape',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < skill.steps.length; i++)
+                      _StepRow(
+                        step: skill.steps[i],
+                        color: style.color,
+                        state: progress.isValidated(skill.steps[i])
+                            ? _StepState.done
+                            : i == current
+                            ? _StepState.current
+                            : _StepState.locked,
+                        date: progress.validated[skill.steps[i].id],
+                        isLast: i == skill.steps.length - 1,
+                        // Cocher l'étape en cours la valide, décocher la
+                        // dernière validée l'annule.
+                        onTap: i == current
+                            ? () => notifier.validateCurrent(skill)
+                            : i == current - 1
+                            ? () => notifier.undoLast(skill)
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            BentoItem(
+              _EvolutionChart(skill: skill, color: style.color),
+              span: 2,
+            ),
+          ],
         ),
       ],
     );
@@ -147,55 +162,61 @@ class _StepRow extends StatelessWidget {
   const _StepRow({
     required this.step,
     required this.state,
-    this.date,
+    required this.color,
     required this.isLast,
+    this.date,
+    this.onTap,
   });
 
   final ProgressionStep step;
   final _StepState state;
+  final Color color;
   final String? date;
   final bool isLast;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (state) {
-      _StepState.done => (LucideIcons.circleCheck, AppColors.accent),
-      _StepState.current => (LucideIcons.circleDot, AppColors.textPrimary),
-      _StepState.locked => (LucideIcons.lock, AppColors.textMuted),
+    final p = context.pal;
+    final (icon, tone) = switch (state) {
+      _StepState.done => (LucideIcons.circleCheck, p.accentText),
+      _StepState.current => (LucideIcons.circleDot, color),
+      _StepState.locked => (LucideIcons.lock, p.muted),
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  step.name,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: state == _StepState.current
-                        ? FontWeight.w700
-                        : FontWeight.w500,
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: tone),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    step.name,
+                    style: TextStyle(
+                      color: state == _StepState.locked ? p.muted : p.text,
+                      fontWeight: state == _StepState.current
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                    ),
                   ),
-                ),
-                Text(
-                  state == _StepState.done && date != null
-                      ? 'Validée le ${frDate(dateFromKey(date!))}'
-                      : step.prerequisite,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
+                  Text(
+                    state == _StepState.done && date != null
+                        ? 'Validée le ${frDate(dateFromKey(date!))}'
+                        : step.prerequisite,
+                    style: TextStyle(color: p.muted, fontSize: 12),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -203,111 +224,122 @@ class _StepRow extends StatelessWidget {
 
 /// Volume de reps de la figure sur les 8 dernières semaines.
 class _EvolutionChart extends ConsumerWidget {
-  const _EvolutionChart({required this.skill});
+  const _EvolutionChart({required this.skill, required this.color});
 
   final Skill skill;
+  final Color color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.pal;
     final days = ref.watch(allDaysProvider);
     final now = clock.now();
     final volume = weeklyVolume(skill, days, now);
     final thisWeek = weekStart(now);
     final maxY = volume.reduce((a, b) => a > b ? a : b).toDouble();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Évolution', style: Theme.of(context).textTheme.titleMedium),
-            const Text(
-              'Reps par semaine (8 dernières semaines)',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 180,
-              child: LineChart(
-                key: const Key('evolution-chart'),
-                LineChartData(
-                  minY: 0,
-                  maxY: maxY < 10 ? 10 : maxY * 1.15,
-                  gridData: FlGridData(
-                    drawVerticalLine: false,
-                    getDrawingHorizontalLine: (_) => const FlLine(
-                      color: AppColors.surfaceHigh,
-                      strokeWidth: 1,
-                    ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(),
-                    rightTitles: const AxisTitles(),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 36,
-                        getTitlesWidget: (v, meta) =>
-                            v == meta.max || v == meta.min && v != 0
-                            ? const SizedBox.shrink()
-                            : Text(
-                                v.toInt().toString(),
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 10,
-                                ),
-                              ),
-                      ),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: 1,
-                        reservedSize: 24,
-                        getTitlesWidget: (v, meta) {
-                          final i = v.toInt();
-                          if (i % 2 != 1) return const SizedBox.shrink();
-                          final d = addDays(thisWeek, -7 * (7 - i));
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              '${d.day}/${d.month}',
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Évolution', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Reps par semaine (8 dernières semaines)',
+            style: TextStyle(color: p.muted, fontSize: 12),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 190,
+            child: LineChart(
+              key: const Key('evolution-chart'),
+              LineChartData(
+                minY: 0,
+                maxY: maxY < 10 ? 10 : maxY * 1.15,
+                gridData: FlGridData(
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (_) =>
+                      FlLine(color: p.border, strokeWidth: 1),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      getTitlesWidget: (v, meta) =>
+                          v == meta.max || v == meta.min && v != 0
+                          ? const SizedBox.shrink()
+                          : Text(
+                              v.toInt().toString(),
+                              style: TextStyle(
+                                color: p.muted,
                                 fontSize: 10,
+                                fontFeatures: tabular,
                               ),
                             ),
-                          );
-                        },
-                      ),
                     ),
                   ),
-                  lineTouchData: const LineTouchData(enabled: true),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: [
-                        for (var i = 0; i < volume.length; i++)
-                          FlSpot(i.toDouble(), volume[i].toDouble()),
-                      ],
-                      isCurved: true,
-                      curveSmoothness: 0.2,
-                      preventCurveOverShooting: true,
-                      color: AppColors.accent,
-                      barWidth: 3,
-                      dotData: const FlDotData(),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: AppColors.accent.withValues(alpha: 0.12),
-                      ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 1,
+                      reservedSize: 24,
+                      getTitlesWidget: (v, meta) {
+                        final i = v.toInt();
+                        if (i % 2 != 1) return const SizedBox.shrink();
+                        final d = addDays(thisWeek, -7 * (7 - i));
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            '${d.day}/${d.month}',
+                            style: TextStyle(color: p.muted, fontSize: 10),
+                          ),
+                        );
+                      },
                     ),
-                  ],
+                  ),
                 ),
+                lineTouchData: LineTouchData(
+                  enabled: true,
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => p.surfaceHigh,
+                    getTooltipItems: (spots) => [
+                      for (final s in spots)
+                        LineTooltipItem(
+                          '${s.y.round()} reps',
+                          TextStyle(
+                            color: p.text,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: [
+                      for (var i = 0; i < volume.length; i++)
+                        FlSpot(i.toDouble(), volume[i].toDouble()),
+                    ],
+                    isCurved: true,
+                    curveSmoothness: 0.25,
+                    preventCurveOverShooting: true,
+                    color: color,
+                    barWidth: 3,
+                    dotData: const FlDotData(),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: color.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

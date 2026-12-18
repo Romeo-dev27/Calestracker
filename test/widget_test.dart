@@ -88,13 +88,15 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('0 / 50'), findsOneWidget);
+    expect(find.text('0 / 50'), findsNWidgets(2)); // Pull-ups + Leg Raises
+    await tester.ensureVisible(find.text('+5').first);
+    await tester.pump();
     await tester.tap(find.text('+5').first);
     await tester.pump();
     expect(find.text('5 / 50'), findsOneWidget);
     expect(days.saved.values.single.repsOf('pullups'), 5);
     await tester.tap(find.text('Timer'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(const Key("timer-display")), findsOneWidget);
   });
 }

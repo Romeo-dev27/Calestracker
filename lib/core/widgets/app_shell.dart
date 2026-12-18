@@ -1,42 +1,333 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Coque de l'app : contenu + barre de navigation basse (accessible au pouce).
-/// Sur grand écran, le contenu est centré avec une largeur maximale.
+import '../../features/stats/presentation/stats_providers.dart';
+import '../theme/app_theme.dart';
+import '../theme/theme_mode_provider.dart';
+import 'ui.dart';
+
+class _Dest {
+  const _Dest(this.icon, this.label);
+  final IconData icon;
+  final String label;
+}
+
+const _destinations = <_Dest>[
+  _Dest(LucideIcons.layoutDashboard, 'Today'),
+  _Dest(LucideIcons.timer, 'Timer'),
+  _Dest(LucideIcons.network, 'Skills'),
+  _Dest(LucideIcons.chartNoAxesColumn, 'Stats'),
+  _Dest(LucideIcons.menu, 'Plus'),
+];
+
+/// Coque de l'app : dock flottant en bas sur mobile, sidebar fixe à gauche
+/// sur tablette / desktop (≥ 768 px).
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
-  static const _destinations = <NavigationDestination>[
-    NavigationDestination(
-      icon: Icon(LucideIcons.layoutDashboard),
-      label: 'Today',
-    ),
-    NavigationDestination(icon: Icon(LucideIcons.timer), label: 'Timer'),
-    NavigationDestination(icon: Icon(LucideIcons.network), label: 'Skills'),
-    NavigationDestination(icon: Icon(LucideIcons.flame), label: 'Stats'),
-    NavigationDestination(icon: Icon(LucideIcons.menu), label: 'Plus'),
-  ];
+  void _go(int i) {
+    HapticFeedback.selectionClick();
+    shell.goBranch(i, initialLocation: i == shell.currentIndex);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final body = shell;
+    if (isWide(context)) {
+      return Scaffold(
+        body: Row(
+          children: [
+            _Sidebar(index: shell.currentIndex, onSelect: _go),
+            Expanded(child: SafeArea(child: body)),
+          ],
+        ),
+      );
+    }
     return Scaffold(
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: shell,
+      extendBody: true,
+      body: SafeArea(bottom: false, child: body),
+      bottomNavigationBar: _Dock(index: shell.currentIndex, onSelect: _go),
+    );
+  }
+}
+
+/// Dock flottant en pilule, avec léger flou.
+class _Dock extends StatelessWidget {
+  const _Dock({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SafeArea(
+      minimum: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              height: 68,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: p.surface.withValues(alpha: p.isDark ? 0.78 : 0.86),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: p.border),
+              ),
+              child: Row(
+                children: [
+                  for (var i = 0; i < _destinations.length; i++)
+                    Expanded(
+                      flex: i == index ? 3 : 2,
+                      child: _DockItem(
+                        dest: _destinations[i],
+                        selected: i == index,
+                        onTap: () => onSelect(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        destinations: _destinations,
-        onDestinationSelected: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  const _DockItem({
+    required this.dest,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _Dest dest;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: dest.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(
+              horizontal: selected ? 10 : 8,
+              vertical: 10,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? p.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  dest.icon,
+                  size: 22,
+                  color: selected ? p.accentText : p.muted,
+                ),
+                Flexible(
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                    child: selected
+                        ? Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                dest.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.accentText,
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sidebar fixe : logo, onglets, streak du jour et bascule clair / sombre.
+class _Sidebar extends ConsumerWidget {
+  const _Sidebar({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.pal;
+    final streak = ref.watch(streakProvider).current;
+    return Container(
+      width: 232,
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(right: BorderSide(color: p.border)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 22, 14, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: LinearGradient(
+                          colors: [p.accentText, p.accent],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: Icon(
+                        LucideIcons.activity,
+                        size: 19,
+                        color: p.onAccent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Calestracker',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+              for (var i = 0; i < _destinations.length; i++)
+                _SideItem(
+                  dest: _destinations[i],
+                  selected: i == index,
+                  onTap: () => onSelect(i),
+                ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: p.surfaceHigh,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.flame, size: 20, color: p.warning),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$streak ${streak > 1 ? 'jours' : 'jour'} de streak',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontFeatures: tabular,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('theme-toggle'),
+                onPressed: () => ref
+                    .read(themeModeProvider.notifier)
+                    .toggle(Theme.of(context).brightness),
+                icon: Icon(
+                  p.isDark ? LucideIcons.sun : LucideIcons.moon,
+                  size: 16,
+                ),
+                label: Text(p.isDark ? 'Mode clair' : 'Mode sombre'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SideItem extends StatelessWidget {
+  const _SideItem({
+    required this.dest,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _Dest dest;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: selected ? p.accentSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  dest.icon,
+                  size: 19,
+                  color: selected ? p.accentText : p.muted,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  dest.label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: selected ? p.accentText : p.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

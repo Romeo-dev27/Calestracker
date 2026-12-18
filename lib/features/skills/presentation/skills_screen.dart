@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui.dart';
 import '../../today/presentation/today_providers.dart';
 import 'skills_providers.dart';
 
@@ -16,71 +17,75 @@ class SkillsScreen extends ConsumerWidget {
     final program = ref.watch(programProvider);
     final progress = ref.watch(skillProgressProvider);
     final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    final p = context.pal;
+    return PageBody(
+      title: 'Skills',
+      subtitle: 'Ton arbre de progression, figure par figure',
       children: [
-        Text('Skills', style: theme.textTheme.headlineMedium),
-        const SizedBox(height: 16),
-        for (final skill in program.skills) ...[
-          Card(
-            child: InkWell(
-              key: Key('skill-${skill.id}'),
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => context.go('${Routes.skills}/${skill.id}'),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            skill.name,
-                            style: theme.textTheme.titleMedium,
+        Bento(
+          maxColumns: 2,
+          items: [
+            for (final skill in program.skills)
+              BentoItem(() {
+                final style = SkillStyle.of(skill.id);
+                final idx = progress.currentIndex(skill);
+                final ratio = skill.steps.isEmpty
+                    ? 0.0
+                    : idx / skill.steps.length;
+                final mastered = progress.isMastered(skill);
+                return AppCard(
+                  key: Key('skill-${skill.id}'),
+                  glow: mastered ? p.accent : null,
+                  onTap: () => context.go('${Routes.skills}/${skill.id}'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Pill(style.badge, color: style.color),
+                          const Spacer(),
+                          Text(
+                            '${(ratio * 100).round()} %',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: style.color,
+                              fontFeatures: tabular,
+                            ),
                           ),
-                        ),
-                        const Icon(
-                          LucideIcons.chevronRight,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      progress.isMastered(skill)
-                          ? 'Figure maîtrisée'
-                          : 'Étape actuelle : ${skill.steps[progress.currentIndex(skill)].name}',
-                      style: const TextStyle(color: AppColors.textMuted),
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: skill.steps.isEmpty
-                            ? 0
-                            : progress.currentIndex(skill) / skill.steps.length,
-                        minHeight: 6,
-                        backgroundColor: AppColors.surfaceHigh,
-                        color: AppColors.accent,
+                          const SizedBox(width: 6),
+                          Icon(
+                            LucideIcons.chevronRight,
+                            size: 18,
+                            color: p.muted,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${progress.currentIndex(skill)} / ${skill.steps.length} étapes validées',
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
+                      const SizedBox(height: 12),
+                      Text(skill.name, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      Text(
+                        mastered
+                            ? 'Figure maîtrisée'
+                            : 'Étape actuelle : ${skill.steps[idx].name}',
+                        style: TextStyle(color: p.muted),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
+                      const SizedBox(height: 14),
+                      SlimBar(value: ratio, color: style.color, height: 7),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$idx / ${skill.steps.length} étapes validées',
+                        style: TextStyle(
+                          color: p.muted,
+                          fontSize: 12,
+                          fontFeatures: tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }()),
+          ],
+        ),
       ],
     );
   }

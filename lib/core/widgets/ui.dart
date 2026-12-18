@@ -1,0 +1,430 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+
+/// Largeur maximale du contenu sur grand écran.
+const double kContentMaxWidth = 1100;
+
+/// Seuil mobile / tablette-desktop.
+const double kWideBreakpoint = 768;
+
+bool isWide(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= kWideBreakpoint;
+
+/// Page défilante : contenu centré (max 1100 px), marges confortables et
+/// espace réservé pour la barre flottante sur mobile.
+class PageBody extends StatelessWidget {
+  const PageBody({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    required this.children,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final theme = Theme.of(context);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        wide ? 32 : 16,
+        wide ? 32 : 20,
+        wide ? 32 : 16,
+        wide ? 40 : 120,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: theme.textTheme.headlineMedium),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle!,
+                              style: TextStyle(color: context.pal.muted),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (trailing != null) trailing!,
+                  ],
+                ),
+                const SizedBox(height: 20),
+                ...children,
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Grille « bento » : [children] répartis sur [columns] colonnes (1 sur
+/// mobile, 2 ou 3 sur grand écran). Chaque élément peut occuper plusieurs
+/// colonnes via [BentoItem.span].
+class BentoItem {
+  const BentoItem(this.child, {this.span = 1});
+  final Widget child;
+  final int span;
+}
+
+class Bento extends StatelessWidget {
+  const Bento({
+    super.key,
+    required this.items,
+    this.maxColumns = 2,
+    this.gap = 16,
+  });
+
+  final List<BentoItem> items;
+  final int maxColumns;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = c.maxWidth >= 900
+            ? maxColumns
+            : c.maxWidth >= 600
+            ? math.min(2, maxColumns)
+            : 1;
+        final colW = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final it in items)
+              SizedBox(
+                width:
+                    colW * math.min(it.span, cols) +
+                    gap * (math.min(it.span, cols) - 1),
+                child: it.child,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Carte standard : surface élevée, bordure fine 1 px.
+class AppCard extends StatelessWidget {
+  const AppCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.onTap,
+    this.glow,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  /// Couleur de halo discret (élément actif / objectif atteint).
+  final Color? glow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final radius = BorderRadius.circular(20);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: radius,
+        border: Border.all(
+          color: glow != null ? glow!.withValues(alpha: 0.45) : p.border,
+        ),
+        boxShadow: [
+          if (glow != null && p.isDark)
+            BoxShadow(
+              color: glow!.withValues(alpha: 0.10),
+              blurRadius: 24,
+              spreadRadius: -4,
+            ),
+          if (!p.isDark)
+            const BoxShadow(
+              color: Color(0x0F101828),
+              blurRadius: 12,
+              offset: Offset(0, 2),
+            ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Petite étiquette arrondie.
+class Pill extends StatelessWidget {
+  const Pill(this.label, {super.key, required this.color, this.icon});
+
+  final String label;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Léger effet d'échelle au toucher.
+class PressScale extends StatefulWidget {
+  const PressScale({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v && widget.enabled) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapCancel: () => _set(false),
+      onTapUp: (_) => _set(false),
+      onTap: widget.enabled ? widget.onTap : null,
+      child: AnimatedScale(
+        scale: _down ? 0.93 : 1,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Anneau de progression animé (style Apple Fitness) avec halo discret.
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({
+    super.key,
+    required this.value,
+    required this.size,
+    this.stroke = 14,
+    this.color,
+    this.child,
+    this.glow = true,
+  });
+
+  final double value;
+  final double size;
+  final double stroke;
+  final Color? color;
+  final Widget? child;
+  final bool glow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value.clamp(0.0, 1.0)),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, __) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _RingPainter(
+            value: v,
+            stroke: stroke,
+            track: p.surfaceHigh,
+            color: color ?? p.accent,
+            glow: glow && p.isDark,
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.value,
+    required this.stroke,
+    required this.track,
+    required this.color,
+    required this.glow,
+  });
+
+  final double value;
+  final double stroke;
+  final Color track;
+  final Color color;
+  final bool glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final arcRect = rect.deflate(stroke / 2 + 4);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..color = track;
+    canvas.drawArc(arcRect, 0, math.pi * 2, false, base);
+    if (value <= 0) return;
+    final sweep = math.pi * 2 * value;
+    final shader = SweepGradient(
+      startAngle: 0,
+      endAngle: math.pi * 2,
+      transform: const GradientRotation(-math.pi / 2),
+      colors: [
+        Color.lerp(color, Colors.white, 0.0)!.withValues(alpha: 0.65),
+        color,
+      ],
+    ).createShader(arcRect);
+    if (glow) {
+      canvas.drawArc(
+        arcRect,
+        -math.pi / 2,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeCap = StrokeCap.round
+          ..color = color.withValues(alpha: 0.5)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+      );
+    }
+    canvas.drawArc(
+      arcRect,
+      -math.pi / 2,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..shader = shader,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color || old.track != track;
+}
+
+/// Barre de progression fine et animée.
+class SlimBar extends StatelessWidget {
+  const SlimBar({
+    super.key,
+    required this.value,
+    required this.color,
+    this.height = 6,
+  });
+
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: value.clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, __) => LinearProgressIndicator(
+          value: v,
+          minHeight: height,
+          backgroundColor: context.pal.surfaceHigh,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre de section discret.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10, left: 2),
+    child: Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+        color: context.pal.muted,
+      ),
+    ),
+  );
+}

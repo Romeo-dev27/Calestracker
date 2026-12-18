@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_mode_provider.dart';
+import '../../../core/widgets/ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/file_saver.dart';
 import '../../backup/domain/backup.dart';
@@ -19,26 +21,55 @@ class MoreScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    final p = context.pal;
+    final mode = ref.watch(themeModeProvider);
+    return PageBody(
+      title: 'Plus',
+      subtitle: 'Réglages et sauvegarde',
       children: [
-        Text('Plus', style: theme.textTheme.headlineMedium),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Partager', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
-                const Text(
-                  'Crée une carte récapitulative (format story 1080 × 1920) à poster.',
-                  style: TextStyle(color: AppColors.textMuted),
+        Bento(
+          items: [
+            BentoItem(
+              _Section(
+                icon: LucideIcons.palette,
+                title: 'Apparence',
+                subtitle: 'Clair, sombre, ou selon ton système.',
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    key: const Key('theme-selector'),
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        icon: Icon(LucideIcons.sun, size: 16),
+                        label: Text('Clair'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        icon: Icon(LucideIcons.moon, size: 16),
+                        label: Text('Sombre'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        icon: Icon(LucideIcons.monitor, size: 16),
+                        label: Text('Système'),
+                      ),
+                    ],
+                    selected: {mode},
+                    onSelectionChanged: (v) =>
+                        ref.read(themeModeProvider.notifier).set(v.first),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                Row(
+              ),
+            ),
+            BentoItem(
+              _Section(
+                icon: LucideIcons.share2,
+                title: 'Partager',
+                subtitle:
+                    'Crée une carte récapitulative (format story 1080 × 1920) à poster.',
+                child: Row(
                   children: [
                     Expanded(
                       child: SizedBox(
@@ -63,46 +94,54 @@ class MoreScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Sauvegarde', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
-                const Text(
-                  'Tes données restent sur cet appareil. Exporte-les régulièrement dans un fichier JSON.',
-                  style: TextStyle(color: AppColors.textMuted),
+            BentoItem(
+              _Section(
+                icon: LucideIcons.hardDrive,
+                title: 'Sauvegarde',
+                subtitle:
+                    'Tes données restent sur cet appareil. Exporte-les régulièrement dans un fichier JSON.',
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          onPressed: () => _export(context, ref),
+                          icon: const Icon(LucideIcons.download, size: 18),
+                          label: const Text('Exporter'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _import(context, ref),
+                          icon: const Icon(LucideIcons.upload, size: 18),
+                          label: const Text('Importer'),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: () => _export(context, ref),
-                    icon: const Icon(LucideIcons.download, size: 18),
-                    label: const Text('Exporter (JSON)'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _import(context, ref),
-                    icon: const Icon(LucideIcons.upload, size: 18),
-                    label: const Text('Importer (JSON)'),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            BentoItem(
+              _Section(
+                icon: LucideIcons.info,
+                title: 'À propos',
+                subtitle: 'Calestracker · programme calisthenics 2027',
+                child: Text(
+                  'Application hors-ligne : aucune donnée n\'est envoyée '
+                  'sur un serveur. Version 1.0.',
+                  style: TextStyle(color: p.muted, fontSize: 13),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -187,5 +226,50 @@ class MoreScreen extends ConsumerWidget {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.accentSoft,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 18, color: p.accentText),
+              ),
+              const SizedBox(width: 12),
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(subtitle, style: TextStyle(color: p.muted)),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
   }
 }

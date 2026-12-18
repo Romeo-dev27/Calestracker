@@ -150,3 +150,51 @@ String frMonthShort(int month) => _months[month - 1];
 /// "ven. 1 janv."
 String frDate(DateTime d) =>
     '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+
+/// Valeur par jour (lundi → dimanche) d'une semaine ; 0 pour les jours futurs
+/// ou sans données.
+List<double> weekSeries(
+  Map<String, DayLog> days,
+  DateTime weekStartDate,
+  DateTime today,
+  double Function(DayLog log) value,
+) {
+  final todayDate = DateTime(today.year, today.month, today.day);
+  return [
+    for (var i = 0; i < 7; i++)
+      () {
+        final date = addDays(weekStartDate, i);
+        if (date.isAfter(todayDate)) return 0.0;
+        final log = days[dayKey(date)];
+        return log == null ? 0.0 : value(log);
+      }(),
+  ];
+}
+
+/// Total de reps par semaine (toutes figures), de la plus ancienne à la
+/// semaine en cours.
+List<int> weeklyTotals(
+  Map<String, DayLog> days,
+  Program p,
+  DateTime today, {
+  int weeks = 8,
+}) {
+  final thisWeek = weekStart(today);
+  return [
+    for (var w = weeks - 1; w >= 0; w--)
+      () {
+        final start = addDays(thisWeek, -7 * w);
+        return weekSeries(days, start, today, (l) {
+          var t = 0;
+          for (final e in p.allExercises) {
+            t += l.repsOf(e.id);
+          }
+          return t.toDouble();
+        }).fold<double>(0, (a, b) => a + b).round();
+      }(),
+  ];
+}
+
+/// Variation en % entre deux valeurs ; null si la référence est nulle.
+double? percentChange(num current, num previous) =>
+    previous == 0 ? null : (current - previous) / previous * 100;
