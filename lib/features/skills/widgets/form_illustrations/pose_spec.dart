@@ -1,8 +1,9 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
+import 'anatomy.dart' show kHeadDistDefault;
+
 /// Postures illustrées. Chaque identifiant correspond à une silhouette
-/// dessinée en vectoriel (voir [PosePainter]) : aucune image externe.
+/// dessinée en vectoriel (voir `PosePainter`) : aucune image externe.
 enum PoseId {
   deadHang,
   scapularPull,
@@ -35,24 +36,36 @@ enum Joint { head, shoulder, elbow, hand, hip, knee, foot }
 /// Décor de la scène.
 enum Scene { bar, floor, wall }
 
-enum CueKind { axis, arrow, ring }
+enum CueKind { axis, arrow, ring, error }
 
-/// Annotation de forme (alignement, direction, point clé), dessinée en accent.
+/// Repère pédagogique dessiné par-dessus la silhouette.
+///  - [Cue.axis] : ligne d'alignement en pointillés ;
+///  - [Cue.ring] : halo sur une articulation clé ;
+///  - [Cue.arrow] : flèche de force (poussée / tirage / maintien) ;
+///  - [Cue.error] : « erreur fréquente » — fantôme de la mauvaise position
+///    (pointillés rouges) et petit badge ✕ sur la zone à ne pas casser.
 class Cue {
   const Cue.axis(this.a, this.b)
     : kind = CueKind.axis,
       deg = 0,
       len = 0,
-      shift = Offset.zero;
-  const Cue.arrow(this.a, this.deg, {this.len = 14, this.shift = Offset.zero})
+      shift = Offset.zero,
+      ghost = Offset.zero;
+  const Cue.arrow(this.a, this.deg, {this.len = 15, this.shift = Offset.zero})
     : kind = CueKind.arrow,
-      b = null;
-  const Cue.ring(this.a)
+      b = null,
+      ghost = Offset.zero;
+  const Cue.ring(this.a, {this.shift = Offset.zero})
     : kind = CueKind.ring,
       b = null,
       deg = 0,
       len = 0,
-      shift = Offset.zero;
+      ghost = Offset.zero;
+  const Cue.error(this.a, {this.ghost = Offset.zero, this.shift = Offset.zero})
+    : kind = CueKind.error,
+      b = null,
+      deg = 0,
+      len = 0;
 
   final CueKind kind;
   final Joint a;
@@ -60,6 +73,7 @@ class Cue {
   final double deg;
   final double len;
   final Offset shift;
+  final Offset ghost;
 }
 
 typedef Segments = (double, double);
@@ -73,28 +87,32 @@ class PoseSpec {
     required this.head,
     required this.arm,
     required this.leg,
+    this.headDist = kHeadDistDefault,
     this.arm2,
     this.arm2OnBar = true,
     this.leg2,
     this.scene = const {},
     this.floorJoints = const [Joint.hand],
     this.wallRight = true,
+    this.facing = 1,
     this.cues = const [],
   });
 
   /// Direction épaule -> hanche.
   final double torso;
 
-  /// Direction épaule -> tête.
+  /// Direction épaule -> centre de la tête, et distance (cou compris).
   final double head;
+  final double headDist;
 
-  /// Directions bras (épaule -> coude, coude -> main).
+  /// Directions bras (épaule -> coude, coude -> poignet).
   final Segments arm;
 
-  /// Directions jambe (hanche -> genou, genou -> pied).
+  /// Directions jambe (hanche -> genou, genou -> cheville).
   final Segments leg;
 
-  /// Second bras / seconde jambe (dessinés plus discrets).
+  /// Bras / jambe de l'arrière-plan. Sans valeur, un jumeau légèrement décalé
+  /// est généré pour donner la profondeur.
   final Segments? arm2;
   final bool arm2OnBar;
   final Segments? leg2;
@@ -102,327 +120,325 @@ class PoseSpec {
   final Set<Scene> scene;
   final List<Joint> floorJoints;
   final bool wallRight;
+
+  /// Côté vers lequel regarde la personne (1 = droite, -1 = gauche).
+  final int facing;
   final List<Cue> cues;
 
-  PoseSpec withCues(List<Cue> c) => PoseSpec(
-    torso: torso,
-    head: head,
-    arm: arm,
-    leg: leg,
-    arm2: arm2,
-    arm2OnBar: arm2OnBar,
-    leg2: leg2,
+  PoseSpec withCues(List<Cue> c) => copyWith(cues: c);
+
+  PoseSpec copyWith({
+    double? torso,
+    double? head,
+    double? headDist,
+    Segments? arm,
+    Segments? leg,
+    Segments? arm2,
+    bool? arm2OnBar,
+    Segments? leg2,
+    List<Cue>? cues,
+  }) => PoseSpec(
+    torso: torso ?? this.torso,
+    head: head ?? this.head,
+    headDist: headDist ?? this.headDist,
+    arm: arm ?? this.arm,
+    leg: leg ?? this.leg,
+    arm2: arm2 ?? this.arm2,
+    arm2OnBar: arm2OnBar ?? this.arm2OnBar,
+    leg2: leg2 ?? this.leg2,
     scene: scene,
     floorJoints: floorJoints,
     wallRight: wallRight,
-    cues: c,
+    facing: facing,
+    cues: cues ?? this.cues,
   );
 }
 
-// Longueurs des segments (unités arbitraires, proportions d'un adulte).
-const double kTorsoLen = 26;
-const double kUpperArm = 16;
-const double kForearm = 14;
-const double kThigh = 24;
-const double kShin = 23;
-const double kHeadDist = 10;
-const double kHeadRadius = 5.5;
-
-Offset _dir(double deg, double len) {
-  final r = deg * math.pi / 180;
-  return Offset(math.cos(r) * len, math.sin(r) * len);
-}
-
-/// Squelette résolu d'une posture.
-class PoseGeometry {
-  PoseGeometry(PoseSpec s) {
-    shoulder = Offset.zero;
-    head = _dir(s.head, kHeadDist);
-    hip = _dir(s.torso, kTorsoLen);
-    elbow = shoulder + _dir(s.arm.$1, kUpperArm);
-    hand = elbow + _dir(s.arm.$2, kForearm);
-    knee = hip + _dir(s.leg.$1, kThigh);
-    foot = knee + _dir(s.leg.$2, kShin);
-    if (s.arm2 != null) {
-      elbow2 = shoulder + _dir(s.arm2!.$1, kUpperArm);
-      hand2 = elbow2! + _dir(s.arm2!.$2, kForearm);
-    }
-    if (s.leg2 != null) {
-      knee2 = hip + _dir(s.leg2!.$1, kThigh);
-      foot2 = knee2! + _dir(s.leg2!.$2, kShin);
-    }
-  }
-
-  late final Offset shoulder, head, hip, elbow, hand, knee, foot;
-  Offset? elbow2, hand2, knee2, foot2;
-
-  Offset at(Joint j) => switch (j) {
-    Joint.head => head,
-    Joint.shoulder => shoulder,
-    Joint.elbow => elbow,
-    Joint.hand => hand,
-    Joint.hip => hip,
-    Joint.knee => knee,
-    Joint.foot => foot,
-  };
-
-  List<Offset> get all => [
-    shoulder,
-    head,
-    hip,
-    elbow,
-    hand,
-    knee,
-    foot,
-    ?elbow2,
-    ?hand2,
-    ?knee2,
-    ?foot2,
-  ];
-}
-
 // ───────────────────────────── Postures ─────────────────────────────
+// Angles en degrés écran (0 = droite, 90 = bas, -90 = haut). La personne
+// regarde vers la droite ; le décor (barre, sol, mur) est calculé depuis le
+// squelette, donc toujours cohérent avec les mains / pieds.
 
-const _hangLegs = (92.0, 94.0);
+const _hang = PoseSpec(
+  torso: 90,
+  head: -45,
+  headDist: 15,
+  arm: (-90, -90),
+  arm2: (-98, -98),
+  leg: (91, 92),
+  scene: {Scene.bar},
+);
 
-const _pullTopBase = PoseSpec(
+const _pullBase = PoseSpec(
   torso: 92,
-  head: -70,
-  arm: (55, -75),
+  head: -78,
+  arm: (60, -82),
   leg: (94, 98),
   scene: {Scene.bar},
 );
 
 const _bentWall = PoseSpec(
-  torso: -88,
-  head: 85,
-  arm: (135, 50),
-  leg: (-84, -84),
+  torso: -86,
+  head: 40,
+  headDist: 13.5,
+  arm: (135, 62),
+  leg: (-79, -79),
   scene: {Scene.floor, Scene.wall},
 );
 
 const _bentFree = PoseSpec(
   torso: -90,
-  head: 85,
-  arm: (135, 50),
+  head: 40,
+  headDist: 13.5,
+  arm: (135, 62),
   leg: (-90, -90),
   scene: {Scene.floor},
 );
 
 const _flBase = PoseSpec(
   torso: 2,
-  head: 185,
+  head: 184,
   arm: (-86, -86),
   leg: (2, 2),
   scene: {Scene.bar},
 );
 
 final Map<PoseId, PoseSpec> kPoses = {
-  PoseId.deadHang: const PoseSpec(
-    torso: 90,
-    head: -78,
-    arm: (-88, -88),
-    leg: _hangLegs,
-    scene: {Scene.bar},
-    cues: [Cue.ring(Joint.shoulder), Cue.axis(Joint.hand, Joint.foot)],
-  ),
-  PoseId.scapularPull: const PoseSpec(
-    torso: 90,
-    head: -78,
-    arm: (-90, -90),
-    leg: _hangLegs,
-    scene: {Scene.bar},
-    cues: [
-      Cue.ring(Joint.shoulder),
-      Cue.arrow(Joint.hip, -90, len: 14, shift: Offset(-9, 4)),
-    ],
-  ),
-  PoseId.pullTop: _pullTopBase.withCues(const [
+  // ── Traction / Muscle-up ──
+  PoseId.deadHang: _hang.withCues(const [
     Cue.ring(Joint.shoulder),
-    Cue.axis(Joint.shoulder, Joint.foot),
+    Cue.axis(Joint.hand, Joint.foot),
+    Cue.error(Joint.shoulder, ghost: Offset(0, -6.5)),
   ]),
-  PoseId.pullNegative: _pullTopBase.withCues(const [
-    Cue.axis(Joint.shoulder, Joint.foot),
-    Cue.arrow(Joint.hip, 90, len: 16, shift: Offset(-10, 2)),
+  PoseId.scapularPull: _hang.withCues(const [
+    Cue.ring(Joint.shoulder),
+    Cue.arrow(Joint.hip, -90, len: 14, shift: Offset(-11, 6)),
+    Cue.error(Joint.elbow, shift: Offset(7, 0)),
   ]),
+  PoseId.pullTop: _pullBase.withCues(const [
+    Cue.ring(Joint.shoulder),
+    Cue.axis(Joint.head, Joint.foot),
+    Cue.arrow(Joint.elbow, 90, len: 12, shift: Offset(-9, -3)),
+  ]),
+  PoseId.pullNegative: _pullBase
+      .copyWith(arm: (22, -85), head: -80)
+      .withCues(const [
+        Cue.axis(Joint.head, Joint.foot),
+        Cue.arrow(Joint.hip, 90, len: 16, shift: Offset(-12, -4)),
+        Cue.ring(Joint.elbow),
+      ]),
   PoseId.pullChest: const PoseSpec(
-    torso: 75,
-    head: -80,
-    arm: (80, -60),
-    leg: (80, 85),
+    torso: 106,
+    head: -92,
+    arm: (55, -72),
+    leg: (102, 104),
     scene: {Scene.bar},
     cues: [
       Cue.ring(Joint.shoulder),
-      Cue.arrow(Joint.hip, 0, len: 12, shift: Offset(6, 0)),
+      Cue.arrow(Joint.hip, 180, len: 12, shift: Offset(-5, 4)),
+      Cue.axis(Joint.shoulder, Joint.foot),
     ],
   ),
   PoseId.muTransition: const PoseSpec(
-    torso: 80,
-    head: -40,
-    arm: (70, 125),
-    leg: (100, 95),
+    torso: 102,
+    head: -55,
+    headDist: 12.5,
+    arm: (120, 24),
+    leg: (98, 96),
     scene: {Scene.bar},
     cues: [
       Cue.ring(Joint.elbow),
-      Cue.arrow(Joint.shoulder, -45, len: 14, shift: Offset(8, -4)),
+      Cue.arrow(Joint.shoulder, -60, len: 14, shift: Offset(8, -8)),
+      Cue.error(Joint.hip, ghost: Offset(-7, 3)),
     ],
   ),
   PoseId.muSupport: const PoseSpec(
-    torso: 88,
-    head: -92,
-    arm: (90, 90),
-    leg: (92, 96),
+    torso: 95,
+    head: -80,
+    arm: (78, 82),
+    leg: (91, 93),
     scene: {Scene.bar},
     cues: [
-      Cue.ring(Joint.shoulder),
-      Cue.arrow(Joint.head, -90, len: 12, shift: Offset(0, -8)),
+      Cue.ring(Joint.elbow),
+      Cue.arrow(Joint.head, -90, len: 12, shift: Offset(0, -9)),
+      Cue.axis(Joint.head, Joint.foot),
     ],
   ),
   PoseId.archer: const PoseSpec(
     torso: 92,
     head: -70,
-    arm: (55, -75),
-    arm2: (-2, -2),
+    arm: (45, -85),
+    arm2: (-6, -6),
     leg: (94, 98),
     scene: {Scene.bar},
-    cues: [Cue.ring(Joint.shoulder), Cue.axis(Joint.shoulder, Joint.foot)],
+    cues: [
+      Cue.ring(Joint.elbow),
+      Cue.arrow(Joint.elbow, 90, len: 12, shift: Offset(-9, -2)),
+      Cue.axis(Joint.shoulder, Joint.foot),
+    ],
   ),
   PoseId.oneArmPull: const PoseSpec(
     torso: 92,
-    head: -70,
-    arm: (55, -75),
-    arm2: (95, 95),
+    head: -78,
+    arm: (60, -82),
+    arm2: (118, 102),
     arm2OnBar: false,
     leg: (94, 98),
     scene: {Scene.bar},
-    cues: [Cue.ring(Joint.shoulder), Cue.axis(Joint.shoulder, Joint.foot)],
+    cues: [
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.elbow, 90, len: 12, shift: Offset(-9, -3)),
+      Cue.axis(Joint.head, Joint.foot),
+    ],
   ),
+
+  // ── Handstand / Poussée ──
   PoseId.pikePush: const PoseSpec(
-    torso: -135,
-    head: 95,
-    arm: (65, 65),
-    leg: (104, 104),
+    torso: -125,
+    head: 122,
+    headDist: 15.5,
+    arm: (75, 75),
+    leg: (108, 108),
     scene: {Scene.floor},
     floorJoints: [Joint.hand, Joint.foot],
     cues: [
       Cue.axis(Joint.shoulder, Joint.hip),
-      Cue.arrow(Joint.hip, -90, len: 14, shift: Offset(-8, -8)),
+      Cue.arrow(Joint.hip, -90, len: 14, shift: Offset(-6, -9)),
+      Cue.ring(Joint.shoulder),
     ],
   ),
   PoseId.frogStand: const PoseSpec(
-    torso: -165,
-    head: 15,
+    torso: -158,
+    head: -12,
+    headDist: 14,
     arm: (110, 70),
-    leg: (50, 150),
+    leg: (50, -160),
     scene: {Scene.floor},
     cues: [
       Cue.ring(Joint.knee),
-      Cue.arrow(Joint.head, 35, len: 12, shift: Offset(8, 2)),
+      Cue.arrow(Joint.head, 0, len: 13, shift: Offset(10, -1)),
+      Cue.arrow(Joint.hip, -90, len: 11, shift: Offset(-3, -9)),
     ],
   ),
   PoseId.wallHandstand: const PoseSpec(
-    torso: -86,
-    head: 110,
-    arm: (92, 92),
-    leg: (-82, -82),
+    torso: -85,
+    head: 52,
+    headDist: 14,
+    arm: (93, 93),
+    leg: (-79, -79),
     scene: {Scene.floor, Scene.wall},
-    cues: [Cue.axis(Joint.hand, Joint.foot), Cue.ring(Joint.shoulder)],
+    cues: [
+      Cue.axis(Joint.hand, Joint.foot),
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.shoulder, -90, len: 13, shift: Offset(-12, 0)),
+      Cue.error(Joint.hip, ghost: Offset(-7, 1)),
+    ],
   ),
   PoseId.hspuNegWall: _bentWall.withCues(const [
     Cue.ring(Joint.elbow),
-    Cue.arrow(Joint.hip, 90, len: 16, shift: Offset(-14, -4)),
+    Cue.arrow(Joint.hip, 90, len: 16, shift: Offset(-13, -6)),
+    Cue.error(Joint.hip, ghost: Offset(-6, 1)),
   ]),
-  PoseId.hspuWall: _bentWall.withCues(const [
+  PoseId.hspuWall: _bentWall.copyWith(arm: (118, 80)).withCues(const [
     Cue.ring(Joint.elbow),
-    Cue.arrow(Joint.hip, -90, len: 16, shift: Offset(-14, -2)),
+    Cue.arrow(Joint.hip, -90, len: 16, shift: Offset(-13, -2)),
+    Cue.error(Joint.hip, ghost: Offset(-6, 1)),
   ]),
   PoseId.freeHandstand: const PoseSpec(
     torso: -90,
-    head: 110,
+    head: 46,
+    headDist: 15,
     arm: (90, 90),
     leg: (-90, -90),
     scene: {Scene.floor},
-    cues: [Cue.axis(Joint.hand, Joint.foot), Cue.ring(Joint.shoulder)],
+    cues: [
+      Cue.axis(Joint.hand, Joint.foot),
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.shoulder, -90, len: 13, shift: Offset(-12, 0)),
+      Cue.error(Joint.hip, ghost: Offset(-7, 1)),
+    ],
   ),
   PoseId.hspuNegFree: _bentFree.withCues(const [
     Cue.ring(Joint.elbow),
-    Cue.arrow(Joint.hip, 90, len: 16, shift: Offset(-14, -4)),
+    Cue.arrow(Joint.hip, 90, len: 16, shift: Offset(-13, -6)),
+    Cue.error(Joint.hip, ghost: Offset(-6, 1)),
   ]),
-  PoseId.hspuFree: _bentFree.withCues(const [
+  PoseId.hspuFree: _bentFree.copyWith(arm: (118, 80)).withCues(const [
     Cue.ring(Joint.elbow),
-    Cue.arrow(Joint.hip, -90, len: 16, shift: Offset(-14, -2)),
+    Cue.arrow(Joint.hip, -90, len: 16, shift: Offset(-13, -2)),
+    Cue.error(Joint.hip, ghost: Offset(-6, 1)),
   ]),
   PoseId.oneArmHandstand: const PoseSpec(
-    torso: -88,
-    head: 110,
+    torso: -86,
+    head: 46,
+    headDist: 15,
     arm: (90, 90),
-    arm2: (-15, -15),
+    arm2: (-12, -12),
     arm2OnBar: false,
-    leg: (-90, -90),
+    leg: (-88, -88),
     scene: {Scene.floor},
-    cues: [Cue.axis(Joint.hand, Joint.foot), Cue.ring(Joint.shoulder)],
+    cues: [
+      Cue.axis(Joint.hand, Joint.foot),
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.shoulder, -90, len: 13, shift: Offset(-12, 0)),
+    ],
   ),
+
+  // ── Front Lever / Core ──
   PoseId.hollow: const PoseSpec(
-    torso: 6,
-    head: 195,
-    arm: (190, 190),
-    leg: (-14, -14),
+    torso: 9,
+    head: -130,
+    headDist: 15.5,
+    arm: (178, 178),
+    leg: (-17, -17),
     scene: {Scene.floor},
     floorJoints: [Joint.hip],
     cues: [
       Cue.ring(Joint.hip),
-      Cue.arrow(Joint.hip, 90, len: 10, shift: Offset(-4, -16)),
+      Cue.arrow(Joint.hip, 90, len: 11, shift: Offset(0, -13)),
+      Cue.error(Joint.hip, ghost: Offset(0, 7)),
     ],
   ),
-  PoseId.flTuck: _flBase
-      .withCues(const [
-        Cue.axis(Joint.shoulder, Joint.hip),
-        Cue.ring(Joint.shoulder),
-      ])
-      .copyLeg(const (140, 30)),
-  PoseId.flAdvTuck: _flBase
-      .withCues(const [
-        Cue.axis(Joint.shoulder, Joint.hip),
-        Cue.ring(Joint.shoulder),
-      ])
-      .copyLeg(const (100, 5)),
+  PoseId.flTuck: _flBase.copyWith(leg: (-140, 50)).withCues(const [
+    Cue.axis(Joint.shoulder, Joint.hip),
+    Cue.ring(Joint.shoulder),
+    Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
+  ]),
+  PoseId.flAdvTuck: _flBase.copyWith(leg: (-45, 45)).withCues(const [
+    Cue.axis(Joint.shoulder, Joint.hip),
+    Cue.ring(Joint.shoulder),
+    Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
+  ]),
   PoseId.flOneLeg: const PoseSpec(
     torso: 2,
-    head: 185,
+    head: 184,
     arm: (-86, -86),
     leg: (2, 2),
-    leg2: (115, 20),
+    leg2: (-140, 50),
     scene: {Scene.bar},
-    cues: [Cue.axis(Joint.shoulder, Joint.foot), Cue.ring(Joint.shoulder)],
+    cues: [
+      Cue.axis(Joint.shoulder, Joint.foot),
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
+    ],
   ),
   PoseId.flStraddle: const PoseSpec(
     torso: 2,
-    head: 185,
+    head: 184,
     arm: (-86, -86),
-    leg: (6, 6),
-    leg2: (15, 15),
+    leg: (14, 14),
+    leg2: (-8, -8),
     scene: {Scene.bar},
-    cues: [Cue.axis(Joint.shoulder, Joint.foot), Cue.ring(Joint.shoulder)],
+    cues: [
+      Cue.axis(Joint.shoulder, Joint.hip),
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
+    ],
   ),
   PoseId.flFull: _flBase.withCues(const [
     Cue.axis(Joint.head, Joint.foot),
     Cue.ring(Joint.shoulder),
-    Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, -6)),
+    Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
+    Cue.error(Joint.hip, ghost: Offset(0, 8)),
   ]),
 };
-
-extension on PoseSpec {
-  PoseSpec copyLeg(Segments l) => PoseSpec(
-    torso: torso,
-    head: head,
-    arm: arm,
-    leg: l,
-    arm2: arm2,
-    arm2OnBar: arm2OnBar,
-    leg2: leg2,
-    scene: scene,
-    floorJoints: floorJoints,
-    wallRight: wallRight,
-    cues: cues,
-  );
-}

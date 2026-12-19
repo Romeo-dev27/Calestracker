@@ -2,211 +2,178 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'anatomy.dart';
+import 'cue_painter.dart';
+import 'equipment_painter.dart';
 import 'pose_spec.dart';
 
-/// Dessine une silhouette de profil + son décor + ses repères de forme.
-/// Tout est vectoriel et teinté par la palette active (clair / sombre).
+/// Dessine une posture : décor, silhouette anatomique sur deux plans
+/// (membres du fond estompés, premier plan net) et repères biomécaniques.
+/// Tout est vectoriel, dessiné dans un viewBox normalisé [kBoxW]×[kBoxH]
+/// mis à l'échelle sans jamais être déformé (`contain`).
 class PosePainter extends CustomPainter {
   PosePainter({
     required this.spec,
     required this.body,
     required this.scene,
     required this.cue,
-    required this.fill,
+    required this.danger,
+    required this.backdrop,
   });
 
   final PoseSpec spec;
 
-  /// Couleur de la silhouette.
+  /// Silhouette (premier plan).
   final Color body;
 
-  /// Couleur du décor (barre, sol, mur).
+  /// Décor (barre, sol, mur).
   final Color scene;
 
-  /// Couleur des repères de forme (accent).
+  /// Repères pédagogiques.
   final Color cue;
 
-  /// Fond de la tête (surface de la carte).
-  final Color fill;
+  /// Erreur fréquente.
+  final Color danger;
 
-  static const double _pad = 14;
-  static const double _maxScale = 2.4;
+  /// Couleur réelle du fond de la carte (détourage des membres, plan arrière).
+  final Color backdrop;
+
+  /// Transformation viewBox -> canvas : échelle `contain` + centrage.
+  static (double scale, Offset offset) fit(Size size) {
+    final s = math.min(size.width / kBoxW, size.height / kBoxH);
+    return (
+      s,
+      Offset((size.width - kBoxW * s) / 2, (size.height - kBoxH * s) / 2),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final g = PoseGeometry(spec);
-    final pts = g.all;
+    if (size.isEmpty) return;
+    final layout = PoseLayout(spec);
+    final sk = layout.skeleton;
 
-    // Décor : calculé en coordonnées du modèle.
-    final xs = pts.map((o) => o.dx), ys = pts.map((o) => o.dy);
-    var minX = xs.reduce(math.min), maxX = xs.reduce(math.max);
-    var minY = ys.reduce(math.min), maxY = ys.reduce(math.max);
+    final (fs, fo) = fit(size);
+    canvas.save();
+    canvas.translate(fo.dx, fo.dy);
+    canvas.scale(fs);
+    canvas.translate(layout.origin.dx, layout.origin.dy);
+    canvas.scale(layout.scale);
 
-    final hands = [g.hand, if (spec.arm2OnBar && g.hand2 != null) g.hand2!];
-    double? barY, floorY, wallX;
-    if (spec.scene.contains(Scene.bar)) {
-      barY = hands.map((o) => o.dy).reduce(math.min);
-    }
-    if (spec.scene.contains(Scene.floor)) {
-      floorY = spec.floorJoints
-          .map((j) => g.at(j).dy)
-          .reduce((a, b) => math.max(a, b));
-    }
-    if (spec.scene.contains(Scene.wall)) {
-      wallX = spec.wallRight ? maxX + 2.5 : minX - 2.5;
-    }
-    final bx0 = hands.map((o) => o.dx).reduce(math.min) - 12;
-    final bx1 = hands.map((o) => o.dx).reduce(math.max) + 12;
-    if (barY != null) {
-      minX = math.min(minX, bx0);
-      maxX = math.max(maxX, bx1);
-      minY = math.min(minY, barY - 3);
-    }
-    if (floorY != null) {
-      maxY = math.max(maxY, floorY + 2);
-      minX -= 8;
-      maxX += 8;
-    }
-    if (wallX != null) {
-      minX = math.min(minX, wallX);
-      maxX = math.max(maxX, wallX);
-    }
-    minX -= kHeadRadius;
-    maxX += kHeadRadius;
-    minY -= kHeadRadius;
-    maxY += kHeadRadius;
+    // Étendue visible en repère modèle (le sol déborde sur toute la carte).
+    final k = fs * layout.scale;
+    final minX = (-fo.dx) / k - layout.origin.dx / layout.scale;
+    final maxX = (size.width - fo.dx) / k - layout.origin.dx / layout.scale;
 
-    final bw = math.max(maxX - minX, 1), bh = math.max(maxY - minY, 1);
-    final scale = math.min(
-      math.min((size.width - 2 * _pad) / bw, (size.height - 2 * _pad) / bh),
-      _maxScale,
-    );
-    final origin = Offset(
-      (size.width - bw * scale) / 2 - minX * scale,
-      (size.height - bh * scale) / 2 - minY * scale,
-    );
-    Offset p(Offset o) => origin + o * scale;
+    EquipmentPainter(
+      layout: layout,
+      scene: scene,
+      backdrop: backdrop,
+    ).paintBack(canvas, minX: minX, maxX: maxX);
 
-    final sceneStroke = Paint()
-      ..color = scene
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3.2;
+    _paintBody(canvas, layout, sk);
+    CuePainter(skeleton: sk, cue: cue, danger: danger).paint(canvas, spec.cues);
 
-    // ── Décor ──
-    if (floorY != null) {
-      canvas.drawLine(
-        p(Offset(minX, floorY)),
-        p(Offset(maxX, floorY)),
-        sceneStroke..strokeWidth = 2.4,
+    canvas.restore();
+  }
+
+  Color get _back => Color.lerp(body, backdrop, 0.58)!;
+
+  /// Membres du premier plan : très légèrement plus doux que le tronc, pour
+  /// que bras / jambes se distinguent du buste même alignés.
+  Color get _limb => Color.lerp(body, backdrop, 0.13)!;
+
+  void _fill(Canvas canvas, Seg s, Color c) =>
+      canvas.drawPath(s.path, Paint()..color = c);
+
+  /// Membre du premier plan : détourage (couleur du fond) puis remplissage.
+  /// [skipAround] : zone (épaule / hanche) où le détourage est omis pour que
+  /// le membre se fonde dans le tronc.
+  void _near(
+    Canvas canvas,
+    Path path, {
+    Offset? skipAround,
+    double skipR = 5,
+    Color? color,
+  }) {
+    canvas.save();
+    if (skipAround != null) {
+      final clip = Path.combine(
+        PathOperation.difference,
+        Path()..addRect(const Rect.fromLTRB(-400, -400, 400, 400)),
+        Path()..addOval(Rect.fromCircle(center: skipAround, radius: skipR)),
       );
+      canvas.clipPath(clip);
     }
-    if (wallX != null) {
-      final top = minY;
-      final bottom = floorY ?? maxY;
-      final wallPaint = Paint()
-        ..color = scene.withValues(alpha: 0.12)
-        ..style = PaintingStyle.fill;
-      final w = spec.wallRight ? 10.0 : -10.0;
-      canvas.drawRect(
-        Rect.fromPoints(p(Offset(wallX, top)), p(Offset(wallX + w, bottom))),
-        wallPaint,
-      );
-      canvas.drawLine(
-        p(Offset(wallX, top)),
-        p(Offset(wallX, bottom)),
-        sceneStroke..strokeWidth = 2.4,
-      );
-    }
-    if (barY != null) {
-      canvas.drawLine(
-        p(Offset(bx0, barY)),
-        p(Offset(bx1, barY)),
-        sceneStroke..strokeWidth = 4.2,
-      );
-    }
-
-    // ── Silhouette ──
-    Paint limb(double w, [double alpha = 1]) => Paint()
-      ..color = body.withValues(alpha: alpha)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = w;
-
-    void poly(List<Offset> o, Paint paint) {
-      final path = Path()..moveTo(p(o.first).dx, p(o.first).dy);
-      for (final e in o.skip(1)) {
-        path.lineTo(p(e).dx, p(e).dy);
-      }
-      canvas.drawPath(path, paint);
-    }
-
-    if (g.knee2 != null) {
-      poly([g.hip, g.knee2!, g.foot2!], limb(4.4, 0.4));
-    }
-    if (g.elbow2 != null) {
-      poly([g.shoulder, g.elbow2!, g.hand2!], limb(4.4, 0.4));
-    }
-    poly([g.shoulder, g.hip], limb(6.4));
-    poly([g.hip, g.knee, g.foot], limb(4.8));
-    poly([g.shoulder, g.elbow, g.hand], limb(4.8));
-
-    final c = p(g.head);
-    final r = kHeadRadius * scale.clamp(1.0, 2.2);
-    canvas.drawCircle(c, r, Paint()..color = fill);
-    canvas.drawCircle(
-      c,
-      r,
+    canvas.drawPath(
+      path,
       Paint()
-        ..color = body
+        ..color = backdrop
         ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
         ..strokeWidth = 2.6,
     );
+    canvas.restore();
+    canvas.drawPath(path, Paint()..color = color ?? _limb);
+  }
 
-    // ── Repères de forme ──
-    final cuePaint = Paint()
-      ..color = cue
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.2;
-    for (final k in spec.cues) {
-      switch (k.kind) {
-        case CueKind.ring:
-          canvas.drawCircle(p(g.at(k.a)), 9, cuePaint);
-        case CueKind.axis:
-          final a = g.at(k.a), b = g.at(k.b!);
-          final d = b - a;
-          final len = d.distance;
-          if (len < 1) break;
-          final u = d / len;
-          _dashed(canvas, p(a - u * 6), p(b + u * 6), cuePaint);
-        case CueKind.arrow:
-          final start = g.at(k.a) + k.shift;
-          final rad = k.deg * math.pi / 180;
-          final end = start + Offset(math.cos(rad), math.sin(rad)) * k.len;
-          _arrow(canvas, p(start), p(end), cuePaint);
+  void _hand(
+    Canvas canvas,
+    Skeleton sk,
+    Offset wrist,
+    Color color, {
+    required bool near,
+  }) {
+    if (sk.palmOnFloor) {
+      final tip = wrist + sk.palmDir * 5.5;
+      final seg = Seg(wrist, kRWrist, tip, kRPalm);
+      if (near) {
+        _near(canvas, seg.path);
+      } else {
+        _fill(canvas, seg, color);
       }
+      return;
     }
+    if (near) {
+      canvas.drawCircle(wrist, kRHand + 1.2, Paint()..color = backdrop);
+    }
+    canvas.drawCircle(wrist, kRHand, Paint()..color = color);
   }
 
-  void _dashed(Canvas canvas, Offset a, Offset b, Paint paint) {
-    const dash = 6.0, gap = 5.0;
-    final total = (b - a).distance;
-    if (total == 0) return;
-    final u = (b - a) / total;
-    for (var t = 0.0; t < total; t += dash + gap) {
-      canvas.drawLine(a + u * t, a + u * math.min(t + dash, total), paint);
-    }
-  }
+  void _paintBody(Canvas canvas, PoseLayout layout, Skeleton sk) {
+    final back = _back;
 
-  void _arrow(Canvas canvas, Offset a, Offset b, Paint paint) {
-    canvas.drawLine(a, b, paint);
-    final ang = math.atan2(b.dy - a.dy, b.dx - a.dx);
-    for (final s in const [-1, 1]) {
-      final t = ang + math.pi + s * 0.5;
-      canvas.drawLine(b, b + Offset(math.cos(t), math.sin(t)) * 7, paint);
-    }
+    // ── Arrière-plan : bras et jambe du fond, teinte estompée ──
+    _fill(canvas, sk.upperArm2, back);
+    _fill(canvas, sk.foreArm2, back);
+    _hand(canvas, sk, sk.wrist2, back, near: false);
+    _fill(canvas, sk.thigh2, back);
+    _fill(canvas, sk.shin2, back);
+    _fill(canvas, sk.foot2, back);
+
+    // ── Premier plan ──
+    _near(
+      canvas,
+      limbPath([sk.thigh, sk.shin, sk.foot]),
+      skipAround: sk.hip,
+      skipR: kRTorsoBottom + 1,
+    );
+
+    // Tronc (fond le haut de la cuisse sans détourage).
+    _fill(canvas, sk.torso, body);
+
+    // Cou + tête : disque plein net, détouré pour ne jamais se fondre.
+    _fill(canvas, sk.neck, body);
+    canvas.drawCircle(sk.head, kHeadRadius + 1.0, Paint()..color = backdrop);
+    canvas.drawCircle(sk.head, kHeadRadius, Paint()..color = body);
+
+    _near(
+      canvas,
+      limbPath([sk.upperArm, sk.foreArm]),
+      skipAround: sk.shoulder,
+      skipR: kRTorsoTop + 1,
+    );
+    _hand(canvas, sk, sk.wrist, _limb, near: true);
   }
 
   @override
@@ -215,5 +182,6 @@ class PosePainter extends CustomPainter {
       old.body != body ||
       old.scene != scene ||
       old.cue != cue ||
-      old.fill != fill;
+      old.danger != danger ||
+      old.backdrop != backdrop;
 }
