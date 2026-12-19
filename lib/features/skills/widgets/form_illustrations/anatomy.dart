@@ -14,7 +14,7 @@ const double kBoxW = 200;
 const double kBoxH = 140;
 
 /// Marge de sécurité : rien de dessiné (corps + matériel) ne s'en approche.
-const double kBoxMargin = 9;
+const double kBoxMargin = 7;
 
 // ── Proportions d'un adulte (unités modèle) ──
 const double kTorsoLen = 27; // épaule -> hanche
@@ -121,7 +121,20 @@ class Skeleton {
     knee2 = hip + dir(l2.$1, kThigh);
     ankle2 = knee2 + dir(l2.$2, kShin);
     toe2 = ankle2 + dir(l2.$2, kFootLen);
+
+    // Figures verticales (hang, handstands) : étroites dans une carte large,
+    // donc traits épaissis pour rester lisibles sur téléphone.
+    final pts = [head, hip, wrist, ankle, toe, wrist2, ankle2];
+    final xs = pts.map((o) => o.dx), ys = pts.map((o) => o.dy);
+    final w = xs.reduce(math.max) - xs.reduce(math.min);
+    final h = ys.reduce(math.max) - ys.reduce(math.min);
+    k = h > 1.5 * w ? 1.25 : 1.0;
   }
+
+  /// Facteur d'épaisseur des membres.
+  late final double k;
+
+  double get headR => kHeadRadius * (k > 1 ? 1.1 : 1.0);
 
   final PoseSpec spec;
   late final Offset shoulder, head, hip, elbow, wrist, knee, ankle, toe;
@@ -148,20 +161,20 @@ class Skeleton {
   bool get backArmOnBar => spec.arm2OnBar;
 
   // ── Segments (premier plan) ──
-  Seg get torso => Seg(shoulder, kRTorsoTop, hip, kRTorsoBottom);
-  Seg get neck => Seg(shoulder, kRNeck, head, kRNeck);
-  Seg get upperArm => Seg(shoulder, kRUpperArm, elbow, kRElbow);
-  Seg get foreArm => Seg(elbow, kRElbow, wrist, kRWrist);
-  Seg get thigh => Seg(hip, kRThigh, knee, kRKnee);
-  Seg get shin => Seg(knee, kRKnee, ankle, kRAnkle);
-  Seg get foot => Seg(ankle, kRAnkle, toe, kRToe);
+  Seg get torso => Seg(shoulder, kRTorsoTop * k, hip, kRTorsoBottom * k);
+  Seg get neck => Seg(shoulder, kRNeck * k, head, kRNeck * k);
+  Seg get upperArm => Seg(shoulder, kRUpperArm * k, elbow, kRElbow * k);
+  Seg get foreArm => Seg(elbow, kRElbow * k, wrist, kRWrist * k);
+  Seg get thigh => Seg(hip, kRThigh * k, knee, kRKnee * k);
+  Seg get shin => Seg(knee, kRKnee * k, ankle, kRAnkle * k);
+  Seg get foot => Seg(ankle, kRAnkle * k, toe, kRToe * k);
 
   // ── Segments (arrière-plan) ──
-  Seg get upperArm2 => Seg(shoulder, kRUpperArm, elbow2, kRElbow);
-  Seg get foreArm2 => Seg(elbow2, kRElbow, wrist2, kRWrist);
-  Seg get thigh2 => Seg(hip, kRThigh, knee2, kRKnee);
-  Seg get shin2 => Seg(knee2, kRKnee, ankle2, kRAnkle);
-  Seg get foot2 => Seg(ankle2, kRAnkle, toe2, kRToe);
+  Seg get upperArm2 => Seg(shoulder, kRUpperArm * k, elbow2, kRElbow * k);
+  Seg get foreArm2 => Seg(elbow2, kRElbow * k, wrist2, kRWrist * k);
+  Seg get thigh2 => Seg(hip, kRThigh * k, knee2, kRKnee * k);
+  Seg get shin2 => Seg(knee2, kRKnee * k, ankle2, kRAnkle * k);
+  Seg get foot2 => Seg(ankle2, kRAnkle * k, toe2, kRToe * k);
 
   /// Segments des bras (premier plan et fond) : ne doivent pas toucher la tête.
   List<Seg> get armSegs => [upperArm, foreArm, upperArm2, foreArm2];
@@ -195,19 +208,19 @@ class Skeleton {
   /// Emprise du corps (cercles englobants des segments, tête incluse).
   Rect get bodyBounds {
     final pts = <(Offset, double)>[
-      (shoulder, kRTorsoTop),
-      (hip, kRTorsoBottom),
-      (head, kHeadRadius + 1),
-      (elbow, kRElbow),
-      (wrist, kRHand),
-      (knee, kRKnee),
-      (ankle, kRAnkle),
-      (toe, kRToe),
-      (elbow2, kRElbow),
-      (wrist2, kRHand),
-      (knee2, kRKnee),
-      (ankle2, kRAnkle),
-      (toe2, kRToe),
+      (shoulder, kRTorsoTop * k),
+      (hip, kRTorsoBottom * k),
+      (head, headR + 1),
+      (elbow, kRElbow * k),
+      (wrist, kRHand * k),
+      (knee, kRKnee * k),
+      (ankle, kRAnkle * k),
+      (toe, kRToe * k),
+      (elbow2, kRElbow * k),
+      (wrist2, kRHand * k),
+      (knee2, kRKnee * k),
+      (ankle2, kRAnkle * k),
+      (toe2, kRToe * k),
     ];
     var r = Rect.fromCircle(center: pts.first.$1, radius: pts.first.$2);
     for (final p in pts.skip(1)) {
@@ -215,10 +228,10 @@ class Skeleton {
     }
     if (palmOnFloor) {
       r = r.expandToInclude(
-        Rect.fromCircle(center: wrist + palmDir * 5.5, radius: kRPalm),
+        Rect.fromCircle(center: wrist + palmDir * 5.5, radius: kRPalm * k),
       );
       r = r.expandToInclude(
-        Rect.fromCircle(center: wrist2 + palmDir * 5.5, radius: kRPalm),
+        Rect.fromCircle(center: wrist2 + palmDir * 5.5, radius: kRPalm * k),
       );
     }
     return r;
@@ -274,14 +287,14 @@ class PoseLayout {
         sk.ankle.dx + kRAnkle,
         sk.toe2.dx + kRToe,
         sk.ankle2.dx + kRAnkle,
-        sk.head.dx + kHeadRadius,
+        sk.head.dx + sk.headR,
       ];
       final legXl = [
         sk.toe.dx - kRToe,
         sk.ankle.dx - kRAnkle,
         sk.toe2.dx - kRToe,
         sk.ankle2.dx - kRAnkle,
-        sk.head.dx - kHeadRadius,
+        sk.head.dx - sk.headR,
       ];
       wallX = spec.wallRight
           ? legX.reduce(math.max) + 1.5
@@ -297,7 +310,7 @@ class PoseLayout {
       );
     }
 
-    const pad = kBoxMargin + 3;
+    const pad = kBoxMargin + 1.5;
     final scale = math.min(
       math.min((kBoxW - 2 * pad) / c.width, (kBoxH - 2 * pad) / c.height),
       1.7,

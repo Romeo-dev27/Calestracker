@@ -126,7 +126,7 @@ class PosePainter extends CustomPainter {
   }) {
     if (sk.palmOnFloor) {
       final tip = wrist + sk.palmDir * 5.5;
-      final seg = Seg(wrist, kRWrist, tip, kRPalm);
+      final seg = Seg(wrist, kRWrist * sk.k, tip, kRPalm * sk.k);
       if (near) {
         _near(canvas, seg.path);
       } else {
@@ -135,9 +135,9 @@ class PosePainter extends CustomPainter {
       return;
     }
     if (near) {
-      canvas.drawCircle(wrist, kRHand + 1.2, Paint()..color = backdrop);
+      canvas.drawCircle(wrist, kRHand * sk.k + 1.2, Paint()..color = backdrop);
     }
-    canvas.drawCircle(wrist, kRHand, Paint()..color = color);
+    canvas.drawCircle(wrist, kRHand * sk.k, Paint()..color = color);
   }
 
   void _paintBody(Canvas canvas, PoseLayout layout, Skeleton sk) {
@@ -164,8 +164,8 @@ class PosePainter extends CustomPainter {
 
     // Cou + tête : disque plein net, détouré pour ne jamais se fondre.
     _fill(canvas, sk.neck, body);
-    canvas.drawCircle(sk.head, kHeadRadius + 1.0, Paint()..color = backdrop);
-    canvas.drawCircle(sk.head, kHeadRadius, Paint()..color = body);
+    canvas.drawCircle(sk.head, sk.headR + 1.0, Paint()..color = backdrop);
+    canvas.drawCircle(sk.head, sk.headR, Paint()..color = body);
 
     _near(
       canvas,

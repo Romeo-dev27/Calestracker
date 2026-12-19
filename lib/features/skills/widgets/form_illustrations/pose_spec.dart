@@ -322,8 +322,8 @@ final Map<PoseId, PoseSpec> kPoses = {
   ),
   PoseId.wallHandstand: const PoseSpec(
     torso: -85,
-    head: 52,
-    headDist: 14,
+    head: 44,
+    headDist: 16,
     arm: (93, 93),
     leg: (-79, -79),
     scene: {Scene.floor, Scene.wall},
@@ -399,16 +399,18 @@ final Map<PoseId, PoseSpec> kPoses = {
       Cue.error(Joint.hip, ghost: Offset(0, 7)),
     ],
   ),
-  PoseId.flTuck: _flBase.copyWith(leg: (-140, 50)).withCues(const [
-    Cue.axis(Joint.shoulder, Joint.hip),
-    Cue.ring(Joint.shoulder),
-    Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
-  ]),
-  PoseId.flAdvTuck: _flBase.copyWith(leg: (-45, 45)).withCues(const [
-    Cue.axis(Joint.shoulder, Joint.hip),
-    Cue.ring(Joint.shoulder),
-    Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
-  ]),
+  PoseId.flTuck: _flBase
+      .copyWith(leg: (-132, 46), leg2: (-132, 46))
+      .withCues(const [
+        Cue.axis(Joint.shoulder, Joint.hip),
+        Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(2, 11)),
+      ]),
+  PoseId.flAdvTuck: _flBase
+      .copyWith(leg: (-45, 45), leg2: (-45, 45))
+      .withCues(const [
+        Cue.axis(Joint.shoulder, Joint.hip),
+        Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 11)),
+      ]),
   PoseId.flOneLeg: const PoseSpec(
     torso: 2,
     head: 184,

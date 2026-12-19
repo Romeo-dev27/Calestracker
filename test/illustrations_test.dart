@@ -27,7 +27,7 @@ void main() {
       test('$id : tête dégagée de tous les bras', () {
         final sk = Skeleton(kPoses[id]!);
         for (final seg in sk.armSegs) {
-          final gap = seg.clearance(sk.head) - kHeadRadius;
+          final gap = seg.clearance(sk.head) - sk.headR;
           expect(
             gap,
             greaterThanOrEqualTo(0.2),
@@ -39,7 +39,7 @@ void main() {
       test('$id : la tête ne touche pas les jambes', () {
         final sk = Skeleton(kPoses[id]!);
         for (final seg in [sk.thigh, sk.shin, sk.thigh2, sk.shin2]) {
-          expect(seg.clearance(sk.head) - kHeadRadius, greaterThan(0));
+          expect(seg.clearance(sk.head) - sk.headR, greaterThan(0));
         }
       });
 
