@@ -363,7 +363,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       // Today, avec le programme Débutant (15 pull-ups) créé pour Léa.
       expect(find.byKey(const Key('onboarding-name')), findsNothing);
-      expect(find.text('0 / 15'), findsNWidgets(2)); // pull-ups + leg raises
+      expect(
+        find.text('0 / 15'),
+        findsNWidgets(3),
+      ); // pull-ups, leg raises, push-ups
       expect(find.textContaining('LÉA'), findsWidgets);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(CalisthenicsApp)),

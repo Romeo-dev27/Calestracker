@@ -8,6 +8,8 @@ import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/ui.dart';
 import '../../equipment/domain/equipment.dart';
 import '../../equipment/presentation/equipment_picker.dart';
+import '../../program/domain/program_mode.dart';
+import '../../program/presentation/program_mode_selector.dart';
 import '../domain/profile.dart';
 import '../domain/program_templates.dart';
 import 'profile_providers.dart';
@@ -31,6 +33,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _color = 0;
   bool _busy = false;
   EquipmentConfig _equipment = EquipmentConfig.initial;
+  ProgramMode _programMode = ProgramMode.hybrid;
 
   @override
   void dispose() {
@@ -51,6 +54,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           goal: _goal,
           colorIndex: _color,
           equipment: _equipment,
+          programMode: _programMode,
         );
     if (widget.canCancel && nav.mounted && nav.canPop()) nav.pop();
   }
@@ -241,6 +245,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             Text(
                               'Tu pourras tout modifier ensuite dans Plus › Programme.',
                               style: TextStyle(color: p.muted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      AppCard(
+                        key: const Key('onboarding-program-mode'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionLabel('Mode de programme'),
+                            ProgramModeSelector(
+                              value: _programMode,
+                              onChanged: (m) =>
+                                  setState(() => _programMode = m),
                             ),
                           ],
                         ),

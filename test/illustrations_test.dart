@@ -15,12 +15,15 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  test('les 31 postures sont définies (24 de base + 7 variantes matériel)', () {
-    expect(PoseId.values.length, 31);
-    for (final id in PoseId.values) {
-      expect(kPoses[id], isNotNull, reason: '$id');
-    }
-  });
+  test(
+    'les 34 postures sont définies (24 de base + 7 variantes matériel + 3 fondations)',
+    () {
+      expect(PoseId.values.length, 34);
+      for (final id in PoseId.values) {
+        expect(kPoses[id], isNotNull, reason: '$id');
+      }
+    },
+  );
 
   group('géométrie anatomique', () {
     for (final id in PoseId.values) {
@@ -106,7 +109,7 @@ void main() {
     for (final mode in [Brightness.light, Brightness.dark]) {
       for (final width in [320.0, 375.0, 768.0, 1280.0]) {
         testWidgets(
-          '31 postures sans exception ni overflow ($mode, ${width.toInt()}px)',
+          'Toutes les postures sans exception ni overflow ($mode, ${width.toInt()}px)',
           (tester) async {
             tester.view.physicalSize = Size(width, 6000);
             tester.view.devicePixelRatio = 1;
@@ -131,7 +134,10 @@ void main() {
               ),
             );
             expect(tester.takeException(), isNull);
-            expect(find.byType(FormIllustration), findsNWidgets(62));
+            expect(
+              find.byType(FormIllustration),
+              findsNWidgets(PoseId.values.length * 2),
+            );
           },
         );
       }

@@ -68,9 +68,12 @@ void main() {
         kv: _kv(_cfg()),
       );
       expect(find.text('Dips entre 2 chaises'), findsOneWidget);
-      expect(find.text('Towel Door Rows'), findsOneWidget);
+      expect(
+        find.text('Towel Door Rows'),
+        findsNWidgets(2),
+      ); // Pull-ups + Chin-ups
       expect(find.text('Adapté · Sans barre à dips'), findsOneWidget);
-      expect(find.text('Adapté · Sans barre de traction'), findsOneWidget);
+      expect(find.text('Adapté · Sans barre de traction'), findsNWidgets(2));
       expect(
         find.text('Vérifie la stabilité des chaises avant de commencer.'),
         findsOneWidget,
@@ -79,10 +82,10 @@ void main() {
         find.text(
           'Ferme bien la porte et vérifie que la serviette est solide.',
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       // Les objectifs (donc la progression) sont ceux de l'exercice d'origine.
-      expect(find.text('0 / 20'), findsOneWidget);
+      expect(find.text('0 / 20'), findsNWidgets(2));
       expect(find.text('0 / 15'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -103,7 +106,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('+5').last);
+      await tester.tap(find.text('+5').at(1)); // Dips (2e tuile)
       await tester.pump();
       expect(find.text('5 / 15'), findsOneWidget);
 
@@ -116,7 +119,7 @@ void main() {
       await tester.tap(find.byKey(const Key('variant-diamond-pushups')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Diamond Push-ups'), findsOneWidget);
+      expect(find.text('Diamond Push-ups'), findsNWidgets(2));
       expect(find.text('Dips entre 2 chaises'), findsNothing);
       // Les 5 reps déjà faites sont toujours là : même identifiant.
       expect(find.text('5 / 15'), findsOneWidget);
@@ -136,7 +139,7 @@ void main() {
         program: MemProgram(_program),
         kv: _kv(_cfg()),
       );
-      expect(find.byKey(const Key('adapted-badge')), findsNWidgets(2));
+      expect(find.byKey(const Key('adapted-badge')), findsNWidgets(3));
       final container = ProviderScope.containerOf(
         tester.element(find.byType(CalisthenicsApp)),
       );
@@ -158,7 +161,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('adapted-badge')), findsNWidgets(2));
+      expect(find.byKey(const Key('adapted-badge')), findsNWidgets(3));
     });
 
     testWidgets('profil existant (rien enregistré) : aucun changement', (
@@ -258,7 +261,7 @@ void main() {
       expect(find.text('Indispensables'.toUpperCase()), findsOneWidget);
       expect(find.text('Accessoires'.toUpperCase()), findsOneWidget);
       expect(find.text('Mobilier de dépannage'.toUpperCase()), findsOneWidget);
-      expect(find.textContaining('Towel Door Rows'), findsOneWidget);
+      expect(find.textContaining('Towel Door Rows'), findsNWidgets(2));
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(EquipmentPicker)),

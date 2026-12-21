@@ -2,6 +2,7 @@ import '../../../core/security/sanitize.dart';
 import '../../equipment/domain/equipment.dart';
 import '../../equipment/domain/exercise_substitutions.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
 import '../../skills/domain/skill_progress.dart';
 import '../../today/domain/day_log.dart';
 
@@ -228,6 +229,7 @@ DayLog validateDay(Object? raw) {
     reps: _counters(j['reps'], 'Reps du $date', BackupLimits.maxReps),
     discipline: {for (final d in discipline) _id(d, 'Discipline du $date')},
     holds: _counters(j['holds'], 'Holds du $date', BackupLimits.maxHoldSeconds),
+    mode: ProgramMode.tryParse(j['mode']),
   );
 }
 

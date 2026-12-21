@@ -1,5 +1,6 @@
 import '../../equipment/domain/exercise_substitutions.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
 import '../../skills/domain/skill_guides.dart';
 import '../../skills/domain/skill_progress.dart';
 import '../../skills/widgets/form_illustrations/pose_spec.dart';
@@ -181,7 +182,9 @@ class WorkoutSession {
               if (line.leftover > 0) line.leftover,
             ],
             restSeconds: rest,
-            pose: alt == null ? guide?.pose : alt.pose,
+            pose: alt == null
+                ? (kExercisePoses[e.id] ?? guide?.pose)
+                : alt.pose,
           ),
         );
       }
@@ -215,3 +218,12 @@ class WorkoutSession {
     );
   }
 }
+
+/// Schéma propre à un exercice des fondations (sinon : posture de l'étape).
+const Map<String, PoseId> kExercisePoses = {
+  FoundationIds.chinups: PoseId.chinUp,
+  FoundationIds.dips: PoseId.barDips,
+  FoundationIds.pushups: PoseId.pushUp,
+  FoundationIds.diamond: PoseId.diamondPush,
+  FoundationIds.hollow: PoseId.hollow,
+};

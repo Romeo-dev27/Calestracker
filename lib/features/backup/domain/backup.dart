@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../../core/storage/storage.dart';
 import '../../equipment/domain/equipment.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
 import '../../skills/domain/skill_progress.dart';
 import '../../today/domain/day_log.dart';
 import 'backup_validator.dart';
@@ -22,10 +23,14 @@ class BackupData {
     required this.days,
     this.skillProgress = const SkillProgress(),
     this.equipment,
+    this.programMode,
   });
 
   /// Matériel du profil (null : sauvegarde ancienne, ou profil sans réglage).
   final EquipmentConfig? equipment;
+
+  /// Mode de programme (null : sauvegarde ancienne, le mode actuel est gardé).
+  final ProgramMode? programMode;
 
   final Program program;
   final List<DayLog> days;
@@ -41,6 +46,7 @@ class BackupData {
         'program': program.toJson(),
         'skillProgress': skillProgress.toJson(),
         if (equipment != null) 'equipment': equipment!.toJson(),
+        if (programMode != null) 'programMode': programMode!.id,
         'days': (days.toList()..sort((a, b) => a.date.compareTo(b.date)))
             .map((d) => d.toJson())
             .toList(),
@@ -108,6 +114,7 @@ class BackupData {
         days: days,
         skillProgress: progress,
         equipment: equipment,
+        programMode: ProgramMode.tryParse(root['programMode']),
       );
     } on BackupException {
       rethrow;

@@ -1,3 +1,5 @@
+import 'package:calisthenics_app/features/workout/domain/workout_session.dart'
+    show kExercisePoses;
 import 'package:calisthenics_app/app.dart';
 import 'package:calisthenics_app/core/router/app_router.dart';
 import 'package:calisthenics_app/core/theme/app_theme.dart';
@@ -106,6 +108,7 @@ void main() {
       final used = {
         for (final g in kStepGuides.values) g.pose,
         for (final v in kVariants.values) v.pose,
+        ...kExercisePoses.values,
       };
       for (final id in PoseId.values) {
         expect(kPoses.containsKey(id), isTrue, reason: '$id');

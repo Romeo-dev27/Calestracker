@@ -14,6 +14,8 @@ import '../../equipment/presentation/equipment_providers.dart';
 import '../../equipment/presentation/gear_switch_card.dart';
 import '../../workout/presentation/workout_player_screen.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
+import '../../program/presentation/program_mode_providers.dart';
 import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
 import '../../profile/domain/profile.dart';
@@ -29,7 +31,8 @@ class TodayScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final program = ref.watch(programProvider);
+    final program = ref.watch(todayPlanProvider);
+    final mode = ref.watch(programModeProvider);
     final log = ref.watch(todayProvider);
     final records = ref.watch(todayRecordsProvider);
     final profile = ref.watch(activeProfileProvider);
@@ -101,7 +104,7 @@ class TodayScreen extends ConsumerWidget {
     Widget main() => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HeroCard(progress: log.progress(program), name: profile?.name),
+        _HeroCard(progress: log.progressOn(program), name: profile?.name),
         const SizedBox(height: 16),
         const OverloadSuggestionPill(),
         SizedBox(
@@ -144,6 +147,10 @@ class TodayScreen extends ConsumerWidget {
       subtitle: frDate(date),
       trailing: wide ? null : _ProfileChip(profile: profile),
       children: [
+        if (mode == ProgramMode.structured) ...[
+          _PlanBanner(day: ProgramPlan.dayOf(clock.now().weekday)),
+          const SizedBox(height: 16),
+        ],
         ...banner,
         LayoutBuilder(
           builder: (context, c) {
@@ -504,6 +511,53 @@ class _DisciplineChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Plan structuré : le thème du jour (ou le repos actif) en un coup d'œil.
+class _PlanBanner extends StatelessWidget {
+  const _PlanBanner({required this.day});
+
+  final SplitDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return AppCard(
+      key: const Key('plan-banner'),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(
+            day.isRest ? LucideIcons.moon : LucideIcons.calendarDays,
+            color: p.accentText,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  day.title,
+                  key: const Key('plan-day-title'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  day.restHint ?? 'Plan structuré · split 5 jours',
+                  style: TextStyle(color: p.muted, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          if (day.isRest)
+            TextButton(
+              key: const Key('plan-rest-hold'),
+              onPressed: () => context.go(Routes.timer),
+              child: const Text('Tenues'),
+            ),
+        ],
       ),
     );
   }

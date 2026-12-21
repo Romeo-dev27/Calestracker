@@ -239,6 +239,13 @@ class Bonus {
 abstract final class ExerciseSubstitutions {
   static const _byId = <String, Movement?>{
     'pullups': Movement.pullUp,
+    // Fondations : Chin-ups = barre ; Dips = barre à dips ; Push-ups = rien.
+    'chinups': Movement.pullUp,
+    'dips': Movement.dip,
+    'pushups': null,
+    'diamond-push-ups': null,
+    'archer-push-ups': null,
+    'hollow-body': null,
     'neg-1arm-pullups': Movement.oneArmPull,
     'hspu': Movement.wallPush,
     'no-wall-negatives': null, // se fait au sol : aucun matériel requis
@@ -279,6 +286,9 @@ abstract final class ExerciseSubstitutions {
       return Movement.bandAssisted;
     }
     if (RegExp(r'\bdips?\b').hasMatch(n)) return Movement.dip;
+    if (has('chin-up') || has('chinup') || has('chin up')) {
+      return Movement.pullUp;
+    }
     if (has('pull') &&
         (has('1-arm') || has('one arm') || has('un bras') || has('1 bras'))) {
       return Movement.oneArmPull;

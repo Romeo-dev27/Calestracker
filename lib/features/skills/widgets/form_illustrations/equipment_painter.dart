@@ -33,6 +33,7 @@ class EquipmentPainter {
     _door(canvas);
     _table(canvas, layout.table, apron: true);
     _table(canvas, layout.bench, apron: false);
+    _table(canvas, layout.rails, apron: false);
     _chair(canvas);
     _diamond(canvas);
   }

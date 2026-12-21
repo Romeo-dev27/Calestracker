@@ -329,20 +329,18 @@ class VolumeCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
     final program = ref.watch(programProvider);
+    final plan = ref.watch(todayPlanProvider);
     final log = ref.watch(todayProvider);
     final days = ref.watch(allDaysProvider);
     final now = clock.now();
     final totals = weeklyTotals(days, program, now, weeks: 2);
     final week = totals.last;
     final change = percentChange(week, totals.first);
-    final today = program.allExercises.fold<int>(
+    final today = plan.allExercises.fold<int>(
       0,
       (a, e) => a + log.repsOf(e.id),
     );
-    final target = program.allExercises.fold<int>(
-      0,
-      (a, e) => a + e.dailyTarget,
-    );
+    final target = plan.allExercises.fold<int>(0, (a, e) => a + e.dailyTarget);
     return AppCard(
       key: const Key('volume-card'),
       child: Column(

@@ -288,6 +288,7 @@ class PoseLayout {
     this.chair,
     this.table,
     this.bench,
+    this.rails,
     this.door,
     this.diamond,
     required this.barX0,
@@ -354,7 +355,7 @@ class PoseLayout {
 
     // ── Mobilier des variantes (toujours posé sur le sol) ──
     ChairGeo? chair;
-    TableGeo? table, bench;
+    TableGeo? table, bench, rails;
     DoorGeo? door;
     Offset? diamond;
     final fy = floorY;
@@ -418,6 +419,22 @@ class PoseLayout {
       }
     }
 
+    // Barres parallèles : sous les mains, sur pieds courts (sans sol).
+    if (spec.scene.contains(Scene.rails)) {
+      final l = wx.reduce(math.min) - 15, r = wx.reduce(math.max) + 15;
+      final top = wy.reduce(math.max) + hr - 0.6;
+      final lowest =
+          [sk.ankle.dy, sk.toe.dy, sk.ankle2.dy, sk.toe2.dy].reduce(math.max) +
+          kRToe +
+          5;
+      rails = TableGeo(
+        slab: Rect.fromLTRB(l, top, r, top + 2.8),
+        legsX: [l + 3, r - 3],
+        floorY: lowest,
+      );
+      c = c.expandToInclude(rails.bounds);
+    }
+
     const pad = kBoxMargin + 1.5;
     final scale = math.min(
       math.min((kBoxW - 2 * pad) / c.width, (kBoxH - 2 * pad) / c.height),
@@ -444,6 +461,7 @@ class PoseLayout {
       chair: chair,
       table: table,
       bench: bench,
+      rails: rails,
       door: door,
       diamond: diamond,
       barX0: bx0,
@@ -469,7 +487,7 @@ class PoseLayout {
 
   /// Mobilier des variantes (null quand la scène n'en contient pas).
   final ChairGeo? chair;
-  final TableGeo? table, bench;
+  final TableGeo? table, bench, rails;
   final DoorGeo? door;
   final Offset? diamond;
 

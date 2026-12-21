@@ -8,6 +8,8 @@ import '../../../core/utils/date_utils.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../program/data/program_repository.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
+import '../../program/presentation/program_mode_providers.dart';
 import '../../records/domain/records.dart';
 import '../../timer/domain/timer_state.dart';
 import '../data/day_repository.dart';
@@ -115,6 +117,9 @@ class TodayNotifier extends Notifier<DayLog> {
   void toggleDiscipline(String id) => _update(state.toggleDiscipline(id));
 
   void _update(DayLog next) {
+    // La journée garde la trace du mode actif : changer de mode plus tard ne
+    // re-note jamais une journée passée.
+    next = next.stamped(ref.read(programModeProvider));
     state = next;
     ref.read(dayRepositoryProvider).save(next);
   }
@@ -132,4 +137,12 @@ final todayRecordsProvider = Provider<Set<String>>((ref) {
     for (final e in log.reps.entries)
       if ((base.reps[e.key] ?? 0) > 0 && e.value > base.reps[e.key]!) e.key,
   };
+});
+
+/// Programme du jour selon le mode (Hybride : tout + fondations ; Structuré :
+/// le split du jour de la semaine). Le programme enregistré n'est pas modifié.
+final todayPlanProvider = Provider<Program>((ref) {
+  final core = ref.watch(programProvider);
+  final mode = ref.watch(programModeProvider);
+  return ProgramPlan.forMode(core, mode, clock.now().weekday);
 });

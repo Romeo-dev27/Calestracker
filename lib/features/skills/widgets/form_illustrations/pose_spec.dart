@@ -38,6 +38,11 @@ enum PoseId {
   towelRow,
   crowPose,
   elevatedPike,
+
+  // ── Fondations (Chin-ups, Dips, Push-ups) ──
+  chinUp,
+  barDips,
+  pushUp,
 }
 
 enum Joint { head, shoulder, elbow, hand, hip, knee, foot }
@@ -48,8 +53,20 @@ enum Joint { head, shoulder, elbow, hand, hip, knee, foot }
 ///  - [table] : table robuste en coupe, mains sur son bord ;
 ///  - [door] : porte fermée + serviette tendue jusqu'à la poignée ;
 ///  - [bench] : banc / support bas sous les mains ;
-///  - [diamond] : losange des mains tracé au sol.
-enum Scene { bar, floor, wall, chairs, stool, table, door, bench, diamond }
+///  - [diamond] : losange des mains tracé au sol ;
+///  - [rails] : barres parallèles (dips) sous les mains, sur pieds.
+enum Scene {
+  bar,
+  floor,
+  wall,
+  chairs,
+  stool,
+  table,
+  door,
+  bench,
+  diamond,
+  rails,
+}
 
 enum CueKind { axis, arrow, ring, error }
 
@@ -570,4 +587,58 @@ final Map<PoseId, PoseSpec> kEquipmentPoses = {
 };
 
 /// Toutes les postures (catalogue de base + variantes matériel).
-final Map<PoseId, PoseSpec> kPoses = {..._basePoses, ...kEquipmentPoses};
+final Map<PoseId, PoseSpec> kPoses = {
+  ..._basePoses,
+  ...kEquipmentPoses,
+  ...kFoundationPoses,
+};
+
+// ───────────── Fondations : Chin-ups, Dips, Push-ups ─────────────
+
+final Map<PoseId, PoseSpec> kFoundationPoses = {
+  // Chin-up : prise supination, menton au-dessus de la barre, coudes devant.
+  PoseId.chinUp: const PoseSpec(
+    torso: 96,
+    head: -82,
+    arm: (76, -88),
+    leg: (100, 142),
+    scene: {Scene.bar},
+    cues: [
+      Cue.ring(Joint.elbow),
+      Cue.axis(Joint.shoulder, Joint.hip),
+      Cue.arrow(Joint.elbow, 90, len: 12, shift: Offset(-9, -3)),
+    ],
+  ),
+  // Dip aux barres parallèles : appui bras tendus, épaules abaissées.
+  PoseId.barDips: const PoseSpec(
+    torso: 88,
+    head: -86,
+    arm: (92, 90),
+    arm2: (96, 92),
+    leg: (96, 150),
+    leg2: (100, 154),
+    scene: {Scene.rails},
+    cues: [
+      Cue.ring(Joint.shoulder),
+      Cue.axis(Joint.shoulder, Joint.hip),
+      Cue.arrow(Joint.shoulder, 90, len: 11, shift: Offset(-10, -4)),
+    ],
+  ),
+  // Push-up en haut : planche gainée, mains sous les épaules.
+  PoseId.pushUp: const PoseSpec(
+    torso: 157.5,
+    head: -14,
+    headDist: 14,
+    arm: (92, 90),
+    arm2: (92, 90),
+    leg: (157.5, 157.5),
+    leg2: (157.5, 157.5),
+    scene: {Scene.floor},
+    floorJoints: [Joint.hand, Joint.foot],
+    cues: [
+      Cue.axis(Joint.shoulder, Joint.foot),
+      Cue.ring(Joint.shoulder),
+      Cue.error(Joint.hip, ghost: Offset(0, 7)),
+    ],
+  ),
+};

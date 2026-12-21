@@ -9,6 +9,8 @@ import '../domain/profile.dart';
 import '../domain/program_templates.dart';
 import '../../program/data/program_repository.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
+import '../../program/presentation/program_mode_providers.dart';
 
 final profileRepositoryProvider = Provider<AuthProfileRepository>(
   (ref) => LocalProfileRepository(
@@ -58,6 +60,7 @@ class ProfilesNotifier extends Notifier<ProfilesState> {
     required int colorIndex,
     Program? program,
     EquipmentConfig? equipment,
+    ProgramMode? programMode,
   }) async {
     final profile = await _repo.create(
       name: name,
@@ -74,6 +77,10 @@ class ProfilesNotifier extends Notifier<ProfilesState> {
     // Matériel choisi à la création (clé additive `user:<id>:equipment`).
     if (equipment != null) {
       await ref.read(equipmentSeederProvider)(profile.id, equipment);
+    }
+    // Mode de programme choisi à la création (clé `user:<id>:program_mode`).
+    if (programMode != null) {
+      await ref.read(programModeSeederProvider)(profile.id, programMode);
     }
     state = _read();
     return profile;

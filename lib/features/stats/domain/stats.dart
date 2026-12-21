@@ -1,5 +1,6 @@
 import '../../../core/utils/date_utils.dart';
 import '../../program/domain/program.dart';
+import '../../program/domain/program_mode.dart';
 import '../../today/domain/day_log.dart';
 
 /// Année suivie par la heatmap.
@@ -17,8 +18,15 @@ DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 /// Un jour est validé quand TOUS les exercices ont atteint leur objectif.
 bool isValidated(DayLog? log, Program p) {
   if (log == null) return false;
-  final ex = p.allExercises;
-  return ex.isNotEmpty && ex.every((e) => log.repsOf(e.id) >= e.dailyTarget);
+  final plan = log.effectivePlan(p);
+  final ex = plan.allExercises;
+  if (ex.isEmpty) {
+    // Repos actif (Plan structuré) : validé quand la discipline est cochée.
+    return log.mode == ProgramMode.structured &&
+        plan.discipline.isNotEmpty &&
+        plan.discipline.every((d) => log.discipline.contains(d.id));
+  }
+  return ex.every((e) => log.repsOf(e.id) >= e.dailyTarget);
 }
 
 class StreakStats {

@@ -98,7 +98,10 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('0 / 50'), findsNWidgets(2)); // Pull-ups + Leg Raises
+    expect(
+      find.text('0 / 50'),
+      findsNWidgets(3),
+    ); // Pull-ups, Leg Raises, Push-ups
     final plus5 = find.descendant(
       of: find.byType(ExerciseTile).first,
       matching: find.text('+5'),

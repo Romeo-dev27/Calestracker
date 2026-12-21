@@ -2,6 +2,7 @@ import 'package:hive/hive.dart';
 
 import '../../../core/storage/profile_kv.dart';
 import '../../equipment/data/equipment_repository.dart';
+import '../../program/data/program_mode_repository.dart';
 import '../../program/data/program_repository.dart';
 import '../../program/domain/program.dart';
 import '../../skills/data/skill_progress_repository.dart';
@@ -25,6 +26,9 @@ class BackupRepository {
   EquipmentRepository get _equipment =>
       EquipmentRepository(HiveProfileKv(_program, prefix: prefix));
 
+  ProgramModeRepository get _modes =>
+      ProgramModeRepository(HiveProfileKv(_program, prefix: prefix));
+
   BackupData export() {
     final repo = DayRepository(_days, prefix: prefix);
     final logs = repo.loadAll().values.toList();
@@ -34,6 +38,7 @@ class BackupRepository {
       days: logs,
       skillProgress: SkillProgressRepository(_program, prefix: prefix).load(),
       equipment: _equipment.load(),
+      programMode: _modes.load(),
     );
   }
 
@@ -64,5 +69,7 @@ class BackupRepository {
     // sauvegardes laissent la configuration actuelle intacte).
     final equipment = data.equipment;
     if (equipment != null) await _equipment.save(equipment);
+    final mode = data.programMode;
+    if (mode != null) await _modes.save(mode);
   }
 }

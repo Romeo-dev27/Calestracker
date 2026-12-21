@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/ui.dart';
+import '../../program/domain/program_mode.dart';
 import '../../today/presentation/today_providers.dart';
 import '../domain/equipment.dart';
 import 'equipment_picker.dart';
@@ -29,7 +30,7 @@ class EquipmentScreen extends ConsumerWidget {
     final cfg = ref.watch(equipmentProvider);
     final notifier = ref.read(equipmentProvider.notifier);
     final resolver = ref.watch(adaptationResolverProvider);
-    final program = ref.watch(programProvider);
+    final program = ProgramPlan.hybrid(ref.watch(programProvider));
     final adapted = [
       for (final e in program.allExercises)
         if (resolver.exercise(e) case final a?) (e, a),

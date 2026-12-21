@@ -50,7 +50,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
     _timer = ref.read(timerProvider.notifier);
     _device = ref.read(timerDeviceProvider);
     _session = WorkoutSession.build(
-      program: ref.read(programProvider),
+      program: ref.read(todayPlanProvider),
       log: ref.read(todayProvider),
       progress: ref.read(skillProgressProvider),
       resolver: ref.read(adaptationResolverProvider),

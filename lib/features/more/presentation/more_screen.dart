@@ -20,6 +20,8 @@ import '../../profile/presentation/pin/pin_section.dart';
 import '../../profile/presentation/profile_switcher.dart';
 import '../../reminders/presentation/reminders_controls.dart';
 import '../../program/presentation/program_editor_screen.dart';
+import '../../program/presentation/program_mode_providers.dart';
+import '../../program/presentation/program_mode_selector.dart';
 import '../../stats/presentation/stats_providers.dart';
 import '../../backup/presentation/backup_providers.dart';
 import '../../share/presentation/share_screen.dart';
@@ -35,6 +37,7 @@ class MoreScreen extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider);
     final profile = ref.watch(activeProfileProvider);
     final equipment = ref.watch(equipmentProvider);
+    final programMode = ref.watch(programModeProvider);
     return PageBody(
       title: 'Plus',
       subtitle: 'Profil, programme et réglages',
@@ -87,15 +90,25 @@ class MoreScreen extends ConsumerWidget {
                 title: 'Programme',
                 subtitle:
                     'Ajoute, modifie ou réorganise tes figures, exercices et habitudes.',
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton.icon(
-                    key: const Key('edit-program'),
-                    onPressed: () => openProgramEditor(context),
-                    icon: const Icon(LucideIcons.pencil, size: 18),
-                    label: const Text('Modifier mon programme'),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ProgramModeSelector(
+                      value: programMode,
+                      onChanged: (m) =>
+                          ref.read(programModeProvider.notifier).set(m),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 48,
+                      child: FilledButton.icon(
+                        key: const Key('edit-program'),
+                        onPressed: () => openProgramEditor(context),
+                        icon: const Icon(LucideIcons.pencil, size: 18),
+                        label: const Text('Modifier mon programme'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

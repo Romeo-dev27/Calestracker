@@ -4,6 +4,7 @@ import 'package:calisthenics_app/features/program/domain/program.dart';
 import 'package:calisthenics_app/features/skills/domain/skill_progress.dart';
 import 'package:calisthenics_app/features/timer/domain/timer_state.dart';
 import 'package:calisthenics_app/features/today/domain/day_log.dart';
+import 'package:calisthenics_app/features/today/presentation/today_providers.dart';
 import 'package:calisthenics_app/features/workout/domain/workout_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,7 @@ void main() {
       days: days,
       device: device,
       program: MemProgram(small),
+      overrides: [todayPlanProvider.overrideWithValue(small)],
       profiles: MemoryProfiles([
         Profile(
           id: 'i',
@@ -155,7 +157,12 @@ void main() {
   });
 
   testWidgets('Avancé : pas d\'illustration entre les séries', (tester) async {
-    await pumpApp(tester, route: Routes.today, program: MemProgram(small));
+    await pumpApp(
+      tester,
+      route: Routes.today,
+      program: MemProgram(small),
+      overrides: [todayPlanProvider.overrideWithValue(small)],
+    );
     await tester.tap(find.byKey(const Key('start-workout')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('workout-validate')));
