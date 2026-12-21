@@ -4,12 +4,35 @@ import '../../../core/security/pin_hasher.dart';
 
 /// Niveau déclaré : sert à dimensionner le programme initial.
 enum Level {
-  beginner('Débutant', 'Je construis mes bases', 0.3),
-  intermediate('Intermédiaire', 'Je m\'entraîne régulièrement', 0.6),
-  advanced('Avancé', 'Gros volume, figures en vue', 1.0);
+  beginner(
+    'Débutant',
+    'Débutant (Bases & Renforcement)',
+    'Je commence la calisthénie : tractions assistées, gainage, pompes, '
+        'dips adaptés. Apprendre la forme juste.',
+    0.3,
+  ),
+  intermediate(
+    'Intermédiaire',
+    'Intermédiaire (Progression & Figures)',
+    'Je maîtrise les bases (10+ tractions, dips). Objectif : Muscle-ups, '
+        'Handstand, Tuck Front Lever.',
+    0.6,
+  ),
+  advanced(
+    'Avancé',
+    'Avancé / Élite (Volume & Figures Maîtresses)',
+    'Gros volume, lest, et figures avancées : Handstand Push-ups, '
+        'Front Lever, 1-Arm Pull-up, Muscle-ups stricts.',
+    1.0,
+  );
 
-  const Level(this.label, this.hint, this.scale);
+  const Level(this.label, this.title, this.hint, this.scale);
+
+  /// Nom court (sidebar, pastilles).
   final String label;
+
+  /// Intitulé explicite et description affichés à la création du profil.
+  final String title;
   final String hint;
 
   /// Part du volume de référence (programme 2027 complet = 1.0).

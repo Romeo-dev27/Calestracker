@@ -1,76 +1,69 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Logo : une barre de traction au-dessus d'un « C » ouvert (le tireur).
+/// Logo officiel : barre de traction fusionnée au « C » athlétique tranché,
+/// en crème sur squircle orange. Identique aux icônes web / PWA
+/// (tool/generate_icons.py), donc indépendant du thème clair / sombre.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 36});
 
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _MarkPainter(
-        top: p.isDark ? const Color(0xFFFF8A4C) : const Color(0xFFFF6A33),
-        bottom: p.isDark ? const Color(0xFFE63E10) : const Color(0xFFD23A0B),
-        glyph: const Color(0xFFFFF4EA),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: const _MarkPainter());
 }
 
 class _MarkPainter extends CustomPainter {
-  _MarkPainter({required this.top, required this.bottom, required this.glyph});
+  const _MarkPainter();
 
-  final Color top;
-  final Color bottom;
-  final Color glyph;
+  /// Géométrie dans un repère 512 × 512.
+  static const _box = Rect.fromLTWH(0, 0, 512, 512);
+  static final Path _glyph = _buildGlyph();
 
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width;
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & s,
-      Radius.circular(w * 0.3),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [top, bottom],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(Offset.zero & s),
-    );
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = w * 0.11
-      ..color = glyph;
-    // Barre de traction.
-    canvas.drawLine(
-      Offset(w * 0.2, w * 0.26),
-      Offset(w * 0.8, w * 0.26),
-      stroke,
-    );
-    // « C » : arc ouvert à droite, sous la barre.
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(w * 0.5, w * 0.6), radius: w * 0.2),
-      math.pi * 0.28,
-      math.pi * 1.44,
-      false,
-      stroke,
-    );
+  static Path _buildGlyph() {
+    const center = Offset(255, 299);
+    final ring = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: center, radius: 129))
+      ..addOval(Rect.fromCircle(center: center, radius: 65.7));
+    final cuts = Path()..addRect(const Rect.fromLTRB(255, 270, 400, 328));
+    // Deux tranches à 45° : bandes a <= x + y <= b, à partir de y = top.
+    for (final (a, b, top) in const [
+      (461.0, 482.0, 0.0),
+      (628.0, 649.0, 299.0),
+    ]) {
+      cuts.addPolygon([
+        Offset(a - top, top),
+        Offset(b - top, top),
+        Offset(b - 512, 512),
+        Offset(a - 512, 512),
+      ], true);
+    }
+    return Path.combine(PathOperation.difference, ring, cuts)
+      ..addRRect(RRect.fromLTRBR(74, 98, 438, 150, const Radius.circular(26)));
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) =>
-      old.top != top || old.bottom != bottom || old.glyph != glyph;
+  void paint(Canvas canvas, Size s) {
+    canvas.save();
+    canvas.scale(s.width / 512, s.height / 512);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(_box, const Radius.circular(128)),
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFF97316), Color(0xFFEF4710)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(_box),
+    );
+    canvas.drawPath(_glyph, Paint()..color = const Color(0xFFFAFAF9));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) => false;
 }
 
 /// Logo + nom en capitales condensées.

@@ -325,6 +325,8 @@ void main() {
         expect(find.byKey(Key('gear-${g.id}')), findsOneWidget, reason: g.id);
       }
       // Maison : on décoche le mur, on coche 2 chaises.
+      await tester.ensureVisible(find.byKey(const Key('gear-clear_wall')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('gear-clear_wall')));
       await tester.tap(find.byKey(const Key('gear-two_chairs')));
       await tester.pump();

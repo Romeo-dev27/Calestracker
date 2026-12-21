@@ -90,17 +90,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 20),
+                      const _WelcomeBanner(),
+                      const SizedBox(height: 24),
                       Text(
-                        widget.canCancel
-                            ? 'NOUVEAU\nPROFIL'
-                            : 'BIENVENUE.\nÀ TOI DE JOUER.',
-                        style: displayStyle(
-                          52,
-                          color: p.text,
-                          height: 0.95,
-                          letterSpacing: 0.5,
-                        ),
+                        widget.canCancel ? 'NOUVEAU PROFIL' : 'À TOI DE JOUER.',
+                        style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       const SizedBox(height: 10),
                       Text(
@@ -186,7 +181,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             for (final l in Level.values)
                               _Choice(
                                 key: Key('level-${l.name}'),
-                                title: l.label,
+                                title: l.title,
                                 hint: l.hint,
                                 selected: l == _level,
                                 onTap: () => setState(() => _level = l),
@@ -333,6 +328,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bandeau d'accueil : dit d'emblée que l'app est dédiée à la calisthénie.
+class _WelcomeBanner extends StatelessWidget {
+  const _WelcomeBanner();
+
+  static const _facts = [
+    '100 % Calisthénie',
+    'Entraînement au poids du corps',
+    '100 % Hors-ligne & Privé',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return AppCard(
+      key: const Key('onboarding-welcome'),
+      hero: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'BIENVENUE SUR CALESTRACKER',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Ton coach et tracker personnel pour passer de débutant à athlète '
+            'élite au poids du corps (Calisthénie & Street Workout).',
+            style: TextStyle(color: p.muted, height: 1.4),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in _facts)
+                Pill(f, color: p.accent, icon: LucideIcons.check),
+            ],
           ),
         ],
       ),

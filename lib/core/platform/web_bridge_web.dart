@@ -38,7 +38,7 @@ Future<bool> showSystemNotification(String title, String body) async {
   final options = web.NotificationOptions(
     body: body,
     tag: 'calestracker-reminder',
-    icon: 'icons/Icon-192.png',
+    icon: 'icons/icon-192.png',
   );
   // Android / PWA installée : seule la voie service worker est autorisée.
   try {

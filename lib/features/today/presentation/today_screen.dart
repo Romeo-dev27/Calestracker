@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/ui.dart';
 import '../../coach/presentation/overload_pill.dart';
 import '../../equipment/domain/exercise_substitutions.dart';
@@ -147,7 +148,16 @@ class TodayScreen extends ConsumerWidget {
     return PageBody(
       title: 'Aujourd\'hui',
       subtitle: frDate(date),
-      trailing: wide ? null : _ProfileChip(profile: profile),
+      trailing: wide
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const BrandMark(size: 44),
+                const SizedBox(width: 10),
+                _ProfileChip(profile: profile),
+              ],
+            ),
       children: [
         if (mode == ProgramMode.structured) ...[
           _PlanBanner(

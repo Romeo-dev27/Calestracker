@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_mode_provider.dart';
+import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/file_saver.dart';
@@ -261,6 +262,7 @@ class MoreScreen extends ConsumerWidget {
             BentoItem(
               _Section(
                 icon: LucideIcons.info,
+                leading: const BrandMark(),
                 title: 'À propos',
                 subtitle: 'Calestracker · programme calisthenics 2027',
                 child: Text(
@@ -383,12 +385,16 @@ class MoreScreen extends ConsumerWidget {
 class _Section extends StatelessWidget {
   const _Section({
     required this.icon,
+    this.leading,
     required this.title,
     required this.subtitle,
     required this.child,
   });
 
   final IconData icon;
+
+  /// Remplace la pastille d'icône (ex. le logo).
+  final Widget? leading;
   final String title;
   final String subtitle;
   final Widget child;
@@ -402,15 +408,16 @@ class _Section extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: p.accentSoft,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: 18, color: p.accentText),
-              ),
+              leading ??
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: p.accentSoft,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(icon, size: 18, color: p.accentText),
+                  ),
               const SizedBox(width: 12),
               Text(title, style: Theme.of(context).textTheme.titleMedium),
             ],
