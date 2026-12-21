@@ -25,6 +25,7 @@ class ShareCardData {
     required this.bigLabel,
     required this.stats,
     required this.rows,
+    this.badges = const [],
   });
 
   final String title;
@@ -33,6 +34,19 @@ class ShareCardData {
   final String bigLabel;
   final List<ShareStat> stats;
   final List<ShareRow> rows;
+
+  /// Badges mis en avant (badge vedette en premier), 3 au maximum.
+  final List<String> badges;
+
+  ShareCardData withBadges(List<String> titles) => ShareCardData(
+    title: title,
+    subtitle: subtitle,
+    bigValue: bigValue,
+    bigLabel: bigLabel,
+    stats: stats,
+    rows: rows,
+    badges: titles.take(3).toList(),
+  );
 
   factory ShareCardData.day({
     required DayLog log,

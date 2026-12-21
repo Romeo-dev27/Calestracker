@@ -21,6 +21,8 @@ class StoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context).textTheme;
+    // Avec badges : espacements resserrés, la carte garde son format exact.
+    final compact = data.badges.isNotEmpty;
     return MediaQuery(
       // La carte doit être identique quel que soit le réglage de taille de texte.
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
@@ -51,7 +53,7 @@ class StoryCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                SizedBox(height: compact ? 14 : 22),
                 Text(
                   data.title,
                   style: base.headlineMedium?.copyWith(
@@ -66,7 +68,7 @@ class StoryCard extends StatelessWidget {
                     fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 22),
+                SizedBox(height: compact ? 14 : 22),
                 Text(
                   data.bigValue,
                   key: const Key('story-big-value'),
@@ -94,7 +96,11 @@ class StoryCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                const SizedBox(height: 20),
+                if (data.badges.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _Badges(data.badges),
+                ],
+                SizedBox(height: compact ? 14 : 20),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -106,6 +112,66 @@ class StoryCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Badge vedette (premier) puis derniers badges débloqués.
+class _Badges extends StatelessWidget {
+  const _Badges(this.titles);
+  final List<String> titles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const Key('story-badges'),
+      children: [
+        for (var i = 0; i < titles.length; i++) ...[
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: i == 0
+                    ? AppColors.accent.withValues(alpha: 0.14)
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: i == 0
+                      ? AppColors.accent.withValues(alpha: 0.5)
+                      : AppColors.border,
+                  width: 0.5,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    LucideIcons.award,
+                    size: 11,
+                    color: i == 0 ? AppColors.accent : AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      titles[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: i == 0
+                            ? AppColors.textPrimary
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (i != titles.length - 1) const SizedBox(width: 6),
+        ],
+      ],
     );
   }
 }

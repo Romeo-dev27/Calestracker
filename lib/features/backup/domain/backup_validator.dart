@@ -1,0 +1,241 @@
+import '../../../core/security/sanitize.dart';
+import '../../program/domain/program.dart';
+import '../../skills/domain/skill_progress.dart';
+import '../../today/domain/day_log.dart';
+
+/// Validation stricte d'une sauvegarde importée : schéma, types, bornes,
+/// tailles. Tout est vérifié en mémoire AVANT la moindre écriture ; la
+/// moindre anomalie lève une [FormatException] au message lisible.
+abstract final class BackupLimits {
+  /// Taille maximale du fichier (octets / caractères).
+  static const int maxBytes = 5 * 1024 * 1024;
+  static const int maxDays = 6000;
+  static const int maxSkills = 30;
+  static const int maxExercisesPerSkill = 30;
+  static const int maxStepsPerSkill = 40;
+  static const int maxDiscipline = 30;
+  static const int maxEntriesPerDay = 200;
+  static const int maxDailyTarget = 10000;
+
+  /// Même plafond que [DayLog.addReps].
+  static const int maxReps = 9999;
+  static const int maxHoldSeconds = 3600;
+  static const int maxNameLength = 80;
+  static const int maxTextLength = 240;
+  static const int minYear = 2000;
+  static const int maxYear = 2100;
+}
+
+final _idRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+final _dateRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+Never _fail(String msg) => throw FormatException(msg);
+
+Map<String, Object?> _map(Object? v, String where) {
+  if (v is! Map) _fail('$where : objet attendu.');
+  for (final k in v.keys) {
+    if (k is! String) _fail('$where : clé invalide.');
+  }
+  return v.cast<String, Object?>();
+}
+
+List<Object?> _list(Object? v, String where, int max) {
+  if (v is! List) _fail('$where : liste attendue.');
+  if (v.length > max) _fail('$where : trop d\'éléments (max $max).');
+  return v;
+}
+
+String _id(Object? v, String where) {
+  if (v is! String || !_idRe.hasMatch(v)) {
+    _fail('$where : identifiant invalide.');
+  }
+  return v;
+}
+
+String _text(
+  Object? v,
+  String where, {
+  required int max,
+  bool allowEmpty = false,
+}) {
+  if (v is! String) _fail('$where : texte attendu.');
+  final s = sanitizeText(v, maxLength: max);
+  if (s.isEmpty && !allowEmpty) _fail('$where : texte vide.');
+  return s;
+}
+
+/// Entier borné. Les nombres décimaux « entiers » (12.0) sont acceptés, pas
+/// les autres (12.5), ni NaN / infini, ni les valeurs hors bornes.
+int _int(Object? v, String where, {required int min, required int max}) {
+  if (v is! num || v.isNaN || v.isInfinite || v != v.roundToDouble()) {
+    _fail('$where : nombre entier attendu.');
+  }
+  final i = v.toInt();
+  if (i < min || i > max) _fail('$where : valeur hors limites ($min à $max).');
+  return i;
+}
+
+bool _bool(Object? v, String where, {bool fallback = false}) {
+  if (v == null) return fallback;
+  if (v is! bool) _fail('$where : booléen attendu.');
+  return v;
+}
+
+/// Date « AAAA-MM-JJ » réelle (pas de 2027-02-31) dans des bornes sensées.
+String validDate(Object? v, String where) {
+  if (v is! String) _fail('$where : date attendue.');
+  final m = _dateRe.firstMatch(v);
+  if (m == null) _fail('Date invalide dans la sauvegarde : "$v".');
+  final y = int.parse(m.group(1)!);
+  final mo = int.parse(m.group(2)!);
+  final d = int.parse(m.group(3)!);
+  final dt = DateTime(y, mo, d);
+  if (y < BackupLimits.minYear ||
+      y > BackupLimits.maxYear ||
+      dt.year != y ||
+      dt.month != mo ||
+      dt.day != d) {
+    _fail('Date invalide dans la sauvegarde : "$v".');
+  }
+  return v;
+}
+
+Program validateProgram(Object? raw) {
+  final j = _map(raw, 'Programme');
+  final skillsRaw = _list(j['skills'], 'Programme', BackupLimits.maxSkills);
+  final seenEx = <String>{};
+  final skills = <Skill>[];
+  for (final (i, s) in skillsRaw.indexed) {
+    final sm = _map(s, 'Figure ${i + 1}');
+    final id = _id(sm['id'], 'Figure ${i + 1}');
+    final exercises = <Exercise>[];
+    for (final e in _list(
+      sm['exercises'],
+      'Exercices de $id',
+      BackupLimits.maxExercisesPerSkill,
+    )) {
+      final em = _map(e, 'Exercice');
+      final eid = _id(em['id'], 'Exercice');
+      if (!seenEx.add(eid)) _fail('Exercice en double : $eid.');
+      exercises.add(
+        Exercise(
+          id: eid,
+          name: _text(
+            em['name'],
+            'Exercice $eid',
+            max: BackupLimits.maxNameLength,
+          ),
+          dailyTarget: _int(
+            em['dailyTarget'],
+            'Objectif de $eid',
+            min: 1,
+            max: BackupLimits.maxDailyTarget,
+          ),
+          isProgression: _bool(em['isProgression'], 'Exercice $eid'),
+        ),
+      );
+    }
+    final List<ProgressionStep> steps;
+    if (sm['steps'] == null) {
+      steps = Program.defaultStepsFor(id);
+    } else {
+      steps = [
+        for (final st in _list(
+          sm['steps'],
+          'Étapes de $id',
+          BackupLimits.maxStepsPerSkill,
+        ))
+          () {
+            final stm = _map(st, 'Étape');
+            final sid = _id(stm['id'], 'Étape');
+            return ProgressionStep(
+              id: sid,
+              name: _text(
+                stm['name'],
+                'Étape $sid',
+                max: BackupLimits.maxNameLength,
+              ),
+              prerequisite: stm['prerequisite'] == null
+                  ? ''
+                  : _text(
+                      stm['prerequisite'],
+                      'Étape $sid',
+                      max: BackupLimits.maxTextLength,
+                      allowEmpty: true,
+                    ),
+            );
+          }(),
+      ];
+    }
+    skills.add(
+      Skill(
+        id: id,
+        name: _text(sm['name'], 'Figure $id', max: BackupLimits.maxNameLength),
+        exercises: exercises,
+        steps: steps,
+      ),
+    );
+  }
+  final discipline = [
+    for (final d in _list(
+      j['discipline'],
+      'Discipline',
+      BackupLimits.maxDiscipline,
+    ))
+      () {
+        final dm = _map(d, 'Habitude');
+        final did = _id(dm['id'], 'Habitude');
+        return DisciplineItem(
+          id: did,
+          label: _text(
+            dm['label'],
+            'Habitude $did',
+            max: BackupLimits.maxTextLength,
+          ),
+        );
+      }(),
+  ];
+  return Program(skills: skills, discipline: discipline);
+}
+
+Map<String, int> _counters(Object? raw, String where, int max) {
+  if (raw == null) return const {};
+  final m = _map(raw, where);
+  if (m.length > BackupLimits.maxEntriesPerDay) {
+    _fail('$where : trop d\'entrées.');
+  }
+  return {
+    for (final e in m.entries)
+      _id(e.key, where): _int(e.value, '$where (${e.key})', min: 0, max: max),
+  };
+}
+
+DayLog validateDay(Object? raw) {
+  final j = _map(raw, 'Jour');
+  final date = validDate(j['date'], 'Jour');
+  final discipline = j['discipline'] == null
+      ? const <String>[]
+      : _list(
+          j['discipline'],
+          'Discipline du $date',
+          BackupLimits.maxEntriesPerDay,
+        );
+  return DayLog(
+    date: date,
+    reps: _counters(j['reps'], 'Reps du $date', BackupLimits.maxReps),
+    discipline: {for (final d in discipline) _id(d, 'Discipline du $date')},
+    holds: _counters(j['holds'], 'Holds du $date', BackupLimits.maxHoldSeconds),
+  );
+}
+
+SkillProgress validateSkillProgress(Object? raw) {
+  if (raw == null) return const SkillProgress();
+  final m = _map(raw, 'Progression');
+  if (m.length > BackupLimits.maxSkills * BackupLimits.maxStepsPerSkill) {
+    _fail('Progression : trop d\'entrées.');
+  }
+  return SkillProgress({
+    for (final e in m.entries)
+      _id(e.key, 'Progression'): validDate(e.value, 'Progression'),
+  });
+}

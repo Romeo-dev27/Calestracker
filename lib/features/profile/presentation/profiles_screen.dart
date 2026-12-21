@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand.dart';
 import '../domain/profile.dart';
+import 'pin/pin_dialogs.dart';
 import 'profile_providers.dart';
 import 'profile_switcher.dart';
 
@@ -108,6 +109,16 @@ class ProfilesScreen extends ConsumerWidget {
     WidgetRef ref,
     Profile profile,
   ) async {
+    // Profil protégé : son PIN est exigé avant toute suppression.
+    if (!await confirmProfilePin(
+      context,
+      ref,
+      profile,
+      title: 'Code PIN du profil',
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

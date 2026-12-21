@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/security/pin_hasher.dart';
+
 /// Niveau déclaré : sert à dimensionner le programme initial.
 enum Level {
   beginner('Débutant', 'Je construis mes bases', 0.3),
@@ -55,6 +57,7 @@ class Profile {
     this.goal = Goal.pull,
     this.colorIndex = 0,
     required this.createdAt,
+    this.pin,
   });
 
   final String id;
@@ -63,6 +66,11 @@ class Profile {
   final Goal goal;
   final int colorIndex;
   final DateTime createdAt;
+
+  /// PIN optionnel (empreinte salée uniquement, jamais le PIN en clair).
+  final PinHash? pin;
+
+  bool get isLocked => pin != null;
 
   Color get color => kAvatarColors[colorIndex % kAvatarColors.length];
 
@@ -77,7 +85,19 @@ class Profile {
         goal: goal ?? this.goal,
         colorIndex: colorIndex ?? this.colorIndex,
         createdAt: createdAt,
+        pin: pin,
       );
+
+  /// Définit (ou retire, avec null) le PIN du profil.
+  Profile withPin(PinHash? value) => Profile(
+    id: id,
+    name: name,
+    level: level,
+    goal: goal,
+    colorIndex: colorIndex,
+    createdAt: createdAt,
+    pin: value,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -86,6 +106,7 @@ class Profile {
     'goal': goal.skillId,
     'color': colorIndex,
     'createdAt': createdAt.toIso8601String(),
+    if (pin != null) 'pin': pin!.toJson(),
   };
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
@@ -98,5 +119,7 @@ class Profile {
     colorIndex: (j['color'] as num?)?.toInt() ?? 0,
     createdAt:
         DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime(2027),
+    // Absent des profils existants : aucun PIN, rien ne change.
+    pin: PinHash.fromJson(j['pin']),
   );
 }

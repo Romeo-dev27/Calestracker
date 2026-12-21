@@ -11,8 +11,11 @@ import '../../../core/widgets/ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/file_saver.dart';
 import '../../backup/domain/backup.dart';
+import '../../backup/domain/backup_validator.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../profile/presentation/pin/pin_section.dart';
 import '../../profile/presentation/profile_switcher.dart';
+import '../../reminders/presentation/reminders_controls.dart';
 import '../../program/presentation/program_editor_screen.dart';
 import '../../stats/presentation/stats_providers.dart';
 import '../../backup/presentation/backup_providers.dart';
@@ -90,6 +93,15 @@ class MoreScreen extends ConsumerWidget {
                     label: const Text('Modifier mon programme'),
                   ),
                 ),
+              ),
+            ),
+            const BentoItem(
+              _Section(
+                icon: LucideIcons.bellRing,
+                title: 'Rappels d\'entraînement',
+                subtitle:
+                    'Choisis tes jours et ton heure : un rappel discret, propre à ce profil.',
+                child: RemindersControls(),
               ),
             ),
             BentoItem(
@@ -192,6 +204,17 @@ class MoreScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (profile != null)
+              BentoItem(
+                _Section(
+                  icon: LucideIcons.lockKeyhole,
+                  title: 'Protection du profil',
+                  subtitle: profile.isLocked
+                      ? 'Un code PIN protège « ${profile.name} ». Il est demandé à l\'ouverture et au changement de profil.'
+                      : 'Optionnel : un code PIN à 4 chiffres, demandé à l\'ouverture et au changement de profil.',
+                  child: const PinControls(),
+                ),
+              ),
             BentoItem(
               _Section(
                 icon: LucideIcons.info,
@@ -250,14 +273,29 @@ class MoreScreen extends ConsumerWidget {
         allowedExtensions: const ['json'],
         withData: true,
       );
-      final bytes = result?.files.single.bytes;
-      if (bytes == null) return; // annulé
-      data = BackupData.parse(utf8.decode(bytes));
+      final file = result?.files.single;
+      final bytes = file?.bytes;
+      if (file == null || bytes == null) return; // annulé
+      if (file.size > BackupLimits.maxBytes ||
+          bytes.length > BackupLimits.maxBytes) {
+        throw const BackupException(
+          'Fichier trop volumineux (5 Mo maximum) : import annulé.',
+        );
+      }
+      final String text;
+      try {
+        text = utf8.decode(bytes);
+      } on FormatException {
+        throw const BackupException(
+          'Fichier illisible : encodage invalide, import annulé.',
+        );
+      }
+      data = BackupData.parse(text);
     } on BackupException catch (e) {
       _say(messenger, e.message);
       return;
-    } catch (e) {
-      _say(messenger, 'Import impossible : $e');
+    } catch (_) {
+      _say(messenger, 'Import impossible : fichier non pris en charge.');
       return;
     }
     if (!context.mounted) return;

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/file_saver.dart';
+import '../../badges/presentation/badges_providers.dart';
 import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
 import '../../today/presentation/today_providers.dart';
@@ -25,8 +26,15 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
   final _boundaryKey = GlobalKey();
   late ShareKind _kind = widget.initial;
   bool _saving = false;
+  bool _showBadges = true;
 
   ShareCardData _data() {
+    final data = _baseData();
+    final badges = ref.read(recentBadgeTitlesProvider);
+    return _showBadges && badges.isNotEmpty ? data.withBadges(badges) : data;
+  }
+
+  ShareCardData _baseData() {
     final program = ref.read(programProvider);
     final now = clock.now();
     if (_kind == ShareKind.day) {
@@ -74,6 +82,7 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
   Widget build(BuildContext context) {
     // Reconstruit quand les données changent (jour en cours, programme).
     ref.watch(todayProvider);
+    final hasBadges = ref.watch(recentBadgeTitlesProvider).isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Partager')),
       body: SafeArea(
@@ -91,6 +100,16 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
                 onSelectionChanged: (v) => setState(() => _kind = v.first),
               ),
             ),
+            if (hasBadges)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FilterChip(
+                  key: const Key('story-badges-toggle'),
+                  label: const Text('Afficher mes badges'),
+                  selected: _showBadges,
+                  onSelected: (v) => setState(() => _showBadges = v),
+                ),
+              ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

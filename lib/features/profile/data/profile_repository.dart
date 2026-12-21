@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:hive/hive.dart';
 
+import '../../../core/security/sanitize.dart';
 import '../domain/profile.dart';
 
 /// Frontière « comptes » de l'app. Aujourd'hui : profils locaux (Hive).
@@ -78,7 +79,7 @@ class LocalProfileRepository implements AuthProfileRepository {
     }
     final profile = Profile(
       id: id,
-      name: name.trim().isEmpty ? 'Athlète' : name.trim(),
+      name: _cleanName(name),
       level: level,
       goal: goal,
       colorIndex: colorIndex,
@@ -90,8 +91,16 @@ class LocalProfileRepository implements AuthProfileRepository {
   }
 
   @override
-  Future<void> update(Profile profile) =>
-      _write([for (final p in profiles()) p.id == profile.id ? profile : p]);
+  Future<void> update(Profile profile) {
+    final clean = profile.copyWith(name: _cleanName(profile.name));
+    return _write([for (final p in profiles()) p.id == clean.id ? clean : p]);
+  }
+
+  /// Nom de profil nettoyé (invisible / contrôle retirés, 24 caractères max).
+  static String _cleanName(String name) {
+    final s = sanitizeText(name, maxLength: 24);
+    return s.isEmpty ? 'Athlète' : s;
+  }
 
   @override
   Future<void> setActive(String id) => _meta.put('activeProfile', id);

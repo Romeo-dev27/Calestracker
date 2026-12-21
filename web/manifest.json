@@ -1,23 +1,31 @@
 {
+    "id": "/",
     "name": "Calestracker",
     "short_name": "Calestracker",
-    "start_url": ".",
+    "description": "Suivi de calisthenics 2027, 100 % hors ligne.",
+    "lang": "fr",
+    "dir": "ltr",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
+    "orientation": "portrait-primary",
     "background_color": "#09090b",
     "theme_color": "#09090b",
-    "description": "Suivi de calisthenics 2027, 100 % hors ligne.",
-    "orientation": "portrait-primary",
+    "categories": ["health", "fitness", "sports", "lifestyle"],
     "prefer_related_applications": false,
     "icons": [
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-maskable-192.png",
@@ -30,6 +38,20 @@
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Aujourd'hui",
+            "short_name": "Today",
+            "url": "./#/today",
+            "icons": [{ "src": "icons/Icon-192.png", "sizes": "192x192" }]
+        },
+        {
+            "name": "Timer",
+            "short_name": "Timer",
+            "url": "./#/timer",
+            "icons": [{ "src": "icons/Icon-192.png", "sizes": "192x192" }]
         }
     ]
 }

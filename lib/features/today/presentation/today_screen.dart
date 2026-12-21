@@ -8,6 +8,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
+import '../../coach/presentation/overload_pill.dart';
+import '../../workout/presentation/workout_player_screen.dart';
 import '../../program/domain/program.dart';
 import '../../stats/domain/stats.dart';
 import '../../stats/presentation/stats_providers.dart';
@@ -95,6 +97,17 @@ class TodayScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _HeroCard(progress: log.progress(program), name: profile?.name),
+        const SizedBox(height: 16),
+        const OverloadSuggestionPill(),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            key: const Key('start-workout'),
+            onPressed: () => openWorkoutPlayer(context),
+            icon: const Icon(LucideIcons.play, size: 18),
+            label: const Text('Lancer la séance'),
+          ),
+        ),
         const SizedBox(height: 16),
         if (level == Level.beginner) ...const [
           WarmupCard(),

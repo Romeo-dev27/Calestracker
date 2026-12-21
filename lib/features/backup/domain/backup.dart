@@ -4,6 +4,7 @@ import '../../../core/storage/storage.dart';
 import '../../program/domain/program.dart';
 import '../../skills/domain/skill_progress.dart';
 import '../../today/domain/day_log.dart';
+import 'backup_validator.dart';
 
 /// Erreur lisible par l'utilisateur (message en français).
 class BackupException implements Exception {
@@ -26,7 +27,6 @@ class BackupData {
   final SkillProgress skillProgress;
 
   static const appId = 'calisthenics-2027';
-  static final _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   String toJsonString({DateTime? now}) =>
       const JsonEncoder.withIndent('  ').convert({
@@ -40,8 +40,16 @@ class BackupData {
             .toList(),
       });
 
-  /// Lit et valide tout le fichier AVANT que quoi que ce soit soit modifié.
+  /// Lit et valide tout le fichier AVANT que quoi que ce soit soit modifié :
+  /// taille, JSON, schéma, types, bornes numériques et textes (voir
+  /// `backup_validator.dart`). Ne lève jamais autre chose que
+  /// [BackupException].
   static BackupData parse(String source) {
+    if (source.length > BackupLimits.maxBytes) {
+      throw const BackupException(
+        'Fichier trop volumineux (5 Mo maximum) : ce n\'est pas une sauvegarde valide.',
+      );
+    }
     final Object? root;
     try {
       root = jsonDecode(source);
@@ -67,18 +75,18 @@ class BackupData {
       );
     }
     try {
-      final program = Program.fromJson(
-        Map<String, dynamic>.from(root['program'] as Map),
-      );
+      final program = validateProgram(root['program']);
+      final rawDays = root['days'];
+      if (rawDays is! List) {
+        throw const FormatException('Jours : liste attendue.');
+      }
+      if (rawDays.length > BackupLimits.maxDays) {
+        throw const FormatException('Trop de jours dans la sauvegarde.');
+      }
       final seen = <String>{};
       final days = <DayLog>[];
-      for (final raw in root['days'] as List) {
-        final day = DayLog.fromJson(Map<String, dynamic>.from(raw as Map));
-        if (!_dateRe.hasMatch(day.date)) {
-          throw BackupException(
-            'Date invalide dans la sauvegarde : "${day.date}".',
-          );
-        }
+      for (final raw in rawDays) {
+        final day = validateDay(raw);
         if (!seen.add(day.date)) {
           throw BackupException(
             'Jour en double dans la sauvegarde : ${day.date}.',
@@ -87,15 +95,12 @@ class BackupData {
         days.add(day);
       }
       // Absent des sauvegardes plus anciennes : progression vide.
-      final rawProgress = root['skillProgress'];
-      final progress = rawProgress == null
-          ? const SkillProgress()
-          : SkillProgress.fromJson(
-              Map<String, dynamic>.from(rawProgress as Map),
-            );
+      final progress = validateSkillProgress(root['skillProgress']);
       return BackupData(program: program, days: days, skillProgress: progress);
     } on BackupException {
       rethrow;
+    } on FormatException catch (e) {
+      throw BackupException('Sauvegarde refusée. ${e.message}');
     } catch (_) {
       throw const BackupException('La sauvegarde est incomplète ou corrompue.');
     }

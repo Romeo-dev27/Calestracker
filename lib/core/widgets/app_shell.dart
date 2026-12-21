@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../features/badges/presentation/badges_providers.dart';
 import '../../features/profile/presentation/profile_providers.dart';
+import '../../features/reminders/presentation/reminders_providers.dart';
 import '../../features/profile/presentation/profile_switcher.dart';
 import '../../features/stats/presentation/stats_providers.dart';
 import '../../features/today/presentation/today_providers.dart';
@@ -14,6 +16,7 @@ import 'brand.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode_provider.dart';
 import 'ui.dart';
+import '../../features/badges/domain/badges.dart';
 
 class _Dest {
   const _Dest(this.icon, this.label);
@@ -71,7 +74,24 @@ class AppShell extends ConsumerWidget {
           ),
         );
     });
+    // Badges : le registre est initialisé dès l'ouverture (sans toast pour
+    // l'existant), puis chaque nouveau badge déclenche un toast discret.
+    ref.listen(badgeLedgerProvider, (_, __) {});
+    ref.listen(earnedBadgeIdsProvider, (_, earned) {
+      ref.read(badgeLedgerProvider);
+      final fresh = ref.read(badgeLedgerProvider.notifier).sync(earned);
+      if (fresh.isEmpty) return;
+      final catalog = ref.read(badgesProvider);
+      final title = badgeTitle(fresh.first, catalog);
+      final more = fresh.length > 1 ? ' (+${fresh.length - 1})' : '';
+      showBadgeToast(context, 'Badge débloqué : $title$more');
+    });
     final body = shell;
+    final name = ref.watch(activeProfileProvider.select((p) => p?.name));
+    return ReminderTicker(profileName: name, child: _layout(context, body));
+  }
+
+  Widget _layout(BuildContext context, Widget body) {
     if (isWide(context)) {
       return Scaffold(
         body: Stack(
@@ -405,4 +425,30 @@ class _ProfileButton extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Toast discret affiché au déblocage d'un badge.
+void showBadgeToast(BuildContext context, String message) {
+  final p = context.pal;
+  // Pas de hideCurrentSnackBar : le toast passe après un éventuel toast de
+  // record au lieu de l'effacer.
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      key: const Key('badge-toast'),
+      duration: const Duration(seconds: 3),
+      backgroundColor: p.surfaceHigh,
+      content: Row(
+        children: [
+          Icon(LucideIcons.award, color: p.warning, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

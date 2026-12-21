@@ -40,11 +40,15 @@ class BackupRepository {
         DayRepository.keyFor(d.date, prefix: prefix): DayRepository.encode(d),
     };
     final dayPrefix = '${prefix}day:';
-    // Seules les journées de CE profil sont remplacées.
-    await _days.deleteAll(
-      _days.keys.cast<String>().where((k) => k.startsWith(dayPrefix)),
-    );
+    // 1. Les nouvelles journées sont écrites d'abord (une seule opération) ;
+    // 2. puis seules les journées absentes de la sauvegarde sont retirées.
+    // Une interruption ne laisse donc jamais le profil vide.
     await _days.putAll(entries);
+    await _days.deleteAll(
+      _days.keys.cast<String>().where(
+        (k) => k.startsWith(dayPrefix) && !entries.containsKey(k),
+      ),
+    );
     await ProgramRepository(_program, prefix: prefix).save(data.program);
     await SkillProgressRepository(
       _program,
