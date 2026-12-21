@@ -90,6 +90,7 @@ class TodayScreen extends ConsumerWidget {
               onAdd: notifier.addReps,
               resolver: resolver,
             ),
+            weight: 0.7 + 1.1 * program.skills[i].exercises.length,
           ),
         BentoItem(
           _DisciplineCard(
@@ -97,6 +98,7 @@ class TodayScreen extends ConsumerWidget {
             checked: log.discipline,
             onToggle: notifier.toggleDiscipline,
           ),
+          weight: 0.7 + 0.6 * program.discipline.length,
         ),
       ],
     );
@@ -148,7 +150,12 @@ class TodayScreen extends ConsumerWidget {
       trailing: wide ? null : _ProfileChip(profile: profile),
       children: [
         if (mode == ProgramMode.structured) ...[
-          _PlanBanner(day: ProgramPlan.dayOf(clock.now().weekday)),
+          _PlanBanner(
+            day: ProgramPlan.dayOf(
+              clock.now().weekday,
+              ref.watch(programProvider),
+            ),
+          ),
           const SizedBox(height: 16),
         ],
         ...banner,
@@ -545,7 +552,9 @@ class _PlanBanner extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  day.restHint ?? 'Plan structuré · split 5 jours',
+                  day.isRest
+                      ? (day.restHint ?? 'Repos actif')
+                      : 'Plan structuré · ${day.exerciseIds.length} exercices',
                   style: TextStyle(color: p.muted, fontSize: 13),
                 ),
               ],

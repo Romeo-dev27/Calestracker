@@ -85,13 +85,22 @@ class PageBody extends StatelessWidget {
   }
 }
 
-/// Grille « bento » : [children] répartis sur [columns] colonnes (1 sur
-/// mobile, 2 ou 3 sur grand écran). Chaque élément peut occuper plusieurs
-/// colonnes via [BentoItem.span].
+/// Grille « bento » : [items] répartis sur [maxColumns] colonnes sur grand
+/// écran (≥ 768 px), une seule colonne sur mobile. Un élément peut occuper
+/// toute la largeur via [BentoItem.span].
+///
+/// Sur 2 colonnes, la grille est une maçonnerie (masonry) : deux colonnes
+/// verticales indépendantes, chaque carte rejoignant la colonne la moins
+/// haute. Une carte plus haute que sa voisine ne laisse donc aucun vide sous
+/// la plus courte.
 class BentoItem {
-  const BentoItem(this.child, {this.span = 1});
+  const BentoItem(this.child, {this.span = 1, this.weight = 1});
   final Widget child;
   final int span;
+
+  /// Hauteur relative estimée de la carte : sert à équilibrer les colonnes
+  /// (la hauteur réelle n'est connue qu'après la mise en page).
+  final double weight;
 }
 
 class Bento extends StatelessWidget {
@@ -106,32 +115,114 @@ class Bento extends StatelessWidget {
   final int maxColumns;
   final double gap;
 
+  /// Nombre de colonnes pour une largeur disponible donnée.
+  int columnsFor(BuildContext context, double width) {
+    if (!isWide(context)) return 1;
+    if (width >= 900) return maxColumns;
+    if (width >= 600) return math.min(2, maxColumns);
+    return 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final cols = c.maxWidth >= 900
-            ? maxColumns
-            : c.maxWidth >= 600
-            ? math.min(2, maxColumns)
-            : 1;
-        final colW = (c.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final it in items)
-              SizedBox(
-                width:
-                    colW * math.min(it.span, cols) +
-                    gap * (math.min(it.span, cols) - 1),
-                child: it.child,
-              ),
-          ],
-        );
+        final cols = columnsFor(context, c.maxWidth);
+        if (cols == 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) SizedBox(height: gap),
+                items[i].child,
+              ],
+            ],
+          );
+        }
+        if (cols > 2) return _grid(c.maxWidth, cols);
+        return _masonry();
       },
     );
   }
+
+  /// 3 colonnes et plus : grille en lignes (éléments de largeur variable).
+  Widget _grid(double width, int cols) {
+    final colW = (width - gap * (cols - 1)) / cols;
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        for (final it in items)
+          SizedBox(
+            width:
+                colW * math.min(it.span, cols) +
+                gap * (math.min(it.span, cols) - 1),
+            child: it.child,
+          ),
+      ],
+    );
+  }
+
+  Widget _masonry() {
+    final blocks = <Widget>[];
+    var left = <Widget>[];
+    var right = <Widget>[];
+    var hl = 0.0;
+    var hr = 0.0;
+
+    void flush() {
+      if (left.isEmpty && right.isEmpty) return;
+      blocks.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _column(left)),
+            SizedBox(width: gap),
+            Expanded(child: _column(right)),
+          ],
+        ),
+      );
+      left = [];
+      right = [];
+      hl = 0;
+      hr = 0;
+    }
+
+    for (final it in items) {
+      if (it.span >= 2) {
+        flush();
+        blocks.add(it.child);
+        continue;
+      }
+      if (hl <= hr) {
+        left.add(it.child);
+        hl += it.weight;
+      } else {
+        right.add(it.child);
+        hr += it.weight;
+      }
+    }
+    flush();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < blocks.length; i++) ...[
+          if (i > 0) SizedBox(height: gap),
+          blocks[i],
+        ],
+      ],
+    );
+  }
+
+  Widget _column(List<Widget> cards) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < cards.length; i++) ...[
+        if (i > 0) SizedBox(height: gap),
+        cards[i],
+      ],
+    ],
+  );
 }
 
 /// Carte standard : surface élevée, bordure fine 1 px.

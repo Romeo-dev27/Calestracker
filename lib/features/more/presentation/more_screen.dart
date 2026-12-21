@@ -83,6 +83,7 @@ class MoreScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                weight: 1.6,
               ),
             BentoItem(
               _Section(
@@ -111,6 +112,7 @@ class MoreScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              weight: 3.0,
             ),
             BentoItem(
               _Section(
@@ -129,6 +131,7 @@ class MoreScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              weight: 2.0,
             ),
             const BentoItem(
               _Section(
@@ -138,6 +141,7 @@ class MoreScreen extends ConsumerWidget {
                     'Choisis tes jours et ton heure : un rappel discret, propre à ce profil.',
                 child: RemindersControls(),
               ),
+              weight: 3.4,
             ),
             BentoItem(
               _Section(
@@ -172,6 +176,7 @@ class MoreScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              weight: 1.8,
             ),
             BentoItem(
               _Section(
@@ -205,6 +210,7 @@ class MoreScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              weight: 2.0,
             ),
             BentoItem(
               _Section(
@@ -238,6 +244,7 @@ class MoreScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              weight: 2.0,
             ),
             if (profile != null)
               BentoItem(
@@ -249,6 +256,7 @@ class MoreScreen extends ConsumerWidget {
                       : 'Optionnel : un code PIN à 4 chiffres, demandé à l\'ouverture et au changement de profil.',
                   child: const PinControls(),
                 ),
+                weight: 2.4,
               ),
             BentoItem(
               _Section(
@@ -261,6 +269,7 @@ class MoreScreen extends ConsumerWidget {
                   style: TextStyle(color: p.muted, fontSize: 13),
                 ),
               ),
+              weight: 1.4,
             ),
           ],
         ),

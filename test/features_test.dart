@@ -262,7 +262,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('add-skill')));
       await tester.pump();
-      expect(prog.current.skills.length, 4);
+      // 3 figures + bloc Fondations (Hybride) + la nouvelle figure.
+      expect(prog.current.skills.length, 5);
       final custom = prog.current.skills.last;
       expect(custom.steps, isEmpty);
       // Page de la figure sans étape : pas de plantage.

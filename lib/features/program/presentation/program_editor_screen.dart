@@ -9,6 +9,9 @@ import '../../profile/domain/program_templates.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../today/presentation/today_providers.dart';
 import '../domain/program.dart';
+import '../domain/program_mode.dart';
+import 'program_mode_providers.dart';
+import 'week_editor.dart';
 
 /// Ouvre l'éditeur de programme en plein écran.
 void openProgramEditor(BuildContext context) {
@@ -18,10 +21,10 @@ void openProgramEditor(BuildContext context) {
   ).push(MaterialPageRoute<void>(builder: (_) => const ProgramEditorScreen()));
 }
 
-String _newId(String prefix) =>
+String newProgramId(String prefix) =>
     '$prefix${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
 
-List<T> _move<T>(List<T> list, int from, int delta) {
+List<T> moveItem<T>(List<T> list, int from, int delta) {
   final to = from + delta;
   if (to < 0 || to >= list.length) return list;
   final out = [...list];
@@ -34,20 +37,14 @@ List<T> _move<T>(List<T> list, int from, int delta) {
 class ProgramEditorScreen extends ConsumerWidget {
   const ProgramEditorScreen({super.key});
 
-  Future<void> _save(WidgetRef ref, Program p) =>
-      ref.read(programProvider.notifier).save(p);
-
-  Program _withSkill(Program p, int i, Skill s) => Program(
-    skills: [
-      for (var k = 0; k < p.skills.length; k++) k == i ? s : p.skills[k],
-    ],
-    discipline: p.discipline,
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
-    final program = ref.watch(programProvider);
+    final mode = ref.watch(programModeProvider);
+    final core = ref.watch(programProvider);
+    final structured = mode == ProgramMode.structured;
+    Future<void> save(Program next) =>
+        ref.read(programProvider.notifier).save(next);
     return Scaffold(
       body: Stack(
         children: [
@@ -66,77 +63,41 @@ class ProgramEditorScreen extends ConsumerWidget {
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(LucideIcons.arrowLeft),
                         ),
-                        Text(
-                          'PROGRAMME',
-                          style: Theme.of(context).textTheme.headlineMedium,
+                        Expanded(
+                          child: Text(
+                            'PROGRAMME',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
                         ),
+                        Pill(
+                          mode.label,
+                          key: const Key('editor-mode'),
+                          color: p.accentText,
+                        ),
+                        const SizedBox(width: 8),
                       ],
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       child: Text(
-                        'Modifie tes figures, exercices, objectifs quotidiens et '
-                        'habitudes. Les jours déjà enregistrés ne sont jamais effacés.',
+                        structured
+                            ? 'Plan structuré : règle chaque jour de la semaine '
+                                  '(thème, repos, exercices). Les jours déjà '
+                                  'enregistrés ne sont jamais effacés.'
+                            : 'Hybride : tous tes blocs, fondations comprises, '
+                                  'chaque jour. Les jours déjà enregistrés ne '
+                                  'sont jamais effacés.',
                         style: TextStyle(color: p.muted),
                       ),
                     ),
-                    for (var i = 0; i < program.skills.length; i++)
-                      _SkillEditor(
-                        key: ValueKey(program.skills[i].id),
-                        skill: program.skills[i],
-                        canUp: i > 0,
-                        canDown: i < program.skills.length - 1,
-                        onChanged: (s) => _save(ref, _withSkill(program, i, s)),
-                        onMove: (d) => _save(
-                          ref,
-                          Program(
-                            skills: _move(program.skills, i, d),
-                            discipline: program.discipline,
-                          ),
-                        ),
-                        onDelete: () => _save(
-                          ref,
-                          Program(
-                            skills: [
-                              for (var k = 0; k < program.skills.length; k++)
-                                if (k != i) program.skills[k],
-                            ],
-                            discipline: program.discipline,
-                          ),
-                        ),
-                      ),
-                    OutlinedButton.icon(
-                      key: const Key('add-skill'),
-                      onPressed: () => _save(
-                        ref,
-                        Program(
-                          skills: [
-                            ...program.skills,
-                            Skill(
-                              id: _newId('s'),
-                              name: 'Nouvelle figure',
-                              exercises: [
-                                Exercise(
-                                  id: _newId('e'),
-                                  name: 'Nouvel exercice',
-                                  dailyTarget: 20,
-                                ),
-                              ],
-                            ),
-                          ],
-                          discipline: program.discipline,
-                        ),
-                      ),
-                      icon: const Icon(LucideIcons.plus, size: 18),
-                      label: const Text('Ajouter une figure'),
-                    ),
+                    if (structured)
+                      WeekEditor(core: core, onSave: save)
+                    else
+                      _HybridEditor(core: core, onSave: save),
                     const SizedBox(height: 24),
                     _DisciplineEditor(
-                      items: program.discipline,
-                      onChanged: (d) => _save(
-                        ref,
-                        Program(skills: program.skills, discipline: d),
-                      ),
+                      items: core.discipline,
+                      onChanged: (d) => save(core.copyWith(discipline: d)),
                     ),
                     const SizedBox(height: 24),
                     TextButton.icon(
@@ -163,8 +124,8 @@ class ProgramEditorScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Réinitialiser le programme ?'),
         content: Text(
-          'Le programme repartira du modèle « ${profile.level.label} ». '
-          'Tes jours déjà enregistrés sont conservés.',
+          'Le programme (et le plan de la semaine) repartira du modèle '
+          '« ${profile.level.label} ». Tes jours déjà enregistrés sont conservés.',
         ),
         actions: [
           TextButton(
@@ -179,8 +140,67 @@ class ProgramEditorScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) {
-      await _save(ref, ProgramTemplates.build(profile.level, profile.goal));
+      await ref
+          .read(programProvider.notifier)
+          .save(ProgramTemplates.build(profile.level, profile.goal));
     }
+  }
+}
+
+/// Éditeur du mode Hybride : tous les blocs actifs (fondations comprises).
+/// Dès la première modification, le programme enregistré devient la seule
+/// source de vérité (rien n'est réajouté, rien n'est perdu).
+class _HybridEditor extends StatelessWidget {
+  const _HybridEditor({required this.core, required this.onSave});
+
+  final Program core;
+  final Future<void> Function(Program) onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = ProgramPlan.hybrid(core);
+    final skills = view.skills;
+    Future<void> saveSkills(List<Skill> next) =>
+        onSave(view.copyWith(skills: next, foundationsManaged: true));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < skills.length; i++)
+          _SkillEditor(
+            key: ValueKey(skills[i].id),
+            skill: skills[i],
+            canUp: i > 0,
+            canDown: i < skills.length - 1,
+            onChanged: (s) => saveSkills([
+              for (var k = 0; k < skills.length; k++) k == i ? s : skills[k],
+            ]),
+            onMove: (d) => saveSkills(moveItem(skills, i, d)),
+            onDelete: () => saveSkills([
+              for (var k = 0; k < skills.length; k++)
+                if (k != i) skills[k],
+            ]),
+          ),
+        OutlinedButton.icon(
+          key: const Key('add-skill'),
+          onPressed: () => saveSkills([
+            ...skills,
+            Skill(
+              id: newProgramId('s'),
+              name: 'Nouvelle figure',
+              exercises: [
+                Exercise(
+                  id: newProgramId('e'),
+                  name: 'Nouvel exercice',
+                  dailyTarget: 20,
+                ),
+              ],
+            ),
+          ]),
+          icon: const Icon(LucideIcons.plus, size: 18),
+          label: const Text('Ajouter une figure'),
+        ),
+      ],
+    );
   }
 }
 
@@ -235,7 +255,7 @@ class _SkillEditor extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _TextCell(
+                  child: ProgramTextCell(
                     fieldKey: Key('skill-name-${skill.id}'),
                     value: skill.name,
                     hint: 'Nom de la figure',
@@ -244,7 +264,7 @@ class _SkillEditor extends StatelessWidget {
                         onChanged(_copy(name: v.trim().isEmpty ? 'Figure' : v)),
                   ),
                 ),
-                _Arrows(canUp: canUp, canDown: canDown, onMove: onMove),
+                ProgramArrows(canUp: canUp, canDown: canDown, onMove: onMove),
                 IconButton(
                   tooltip: 'Supprimer la figure',
                   onPressed: onDelete,
@@ -258,7 +278,7 @@ class _SkillEditor extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             for (var i = 0; i < skill.exercises.length; i++)
-              _ExerciseEditor(
+              ExerciseEditor(
                 key: ValueKey(skill.exercises[i].id),
                 exercise: skill.exercises[i],
                 canUp: i > 0,
@@ -271,8 +291,9 @@ class _SkillEditor extends StatelessWidget {
                     ],
                   ),
                 ),
-                onMove: (d) =>
-                    onChanged(_copy(exercises: _move(skill.exercises, i, d))),
+                onMove: (d) => onChanged(
+                  _copy(exercises: moveItem(skill.exercises, i, d)),
+                ),
                 onDelete: () => onChanged(
                   _copy(
                     exercises: [
@@ -291,7 +312,7 @@ class _SkillEditor extends StatelessWidget {
                     exercises: [
                       ...skill.exercises,
                       Exercise(
-                        id: _newId('e'),
+                        id: newProgramId('e'),
                         name: 'Nouvel exercice',
                         dailyTarget: 20,
                       ),
@@ -329,7 +350,7 @@ class _SkillEditor extends StatelessWidget {
                   ),
                 ),
                 onMove: (d) =>
-                    onChanged(_copy(steps: _move(skill.steps, i, d))),
+                    onChanged(_copy(steps: moveItem(skill.steps, i, d))),
                 onDelete: () => onChanged(
                   _copy(
                     steps: [
@@ -348,7 +369,7 @@ class _SkillEditor extends StatelessWidget {
                     steps: [
                       ...skill.steps,
                       ProgressionStep(
-                        id: _newId('st'),
+                        id: newProgramId('st'),
                         name: 'Nouvelle étape',
                         prerequisite: '',
                       ),
@@ -395,7 +416,7 @@ class _StepEditor extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _TextCell(
+                ProgramTextCell(
                   fieldKey: Key('step-name-${step.id}'),
                   value: step.name,
                   hint: 'Nom de l\'étape',
@@ -407,7 +428,7 @@ class _StepEditor extends StatelessWidget {
                     ),
                   ),
                 ),
-                _TextCell(
+                ProgramTextCell(
                   fieldKey: Key('step-req-${step.id}'),
                   value: step.prerequisite,
                   hint: 'Critère pour valider (ex. 10 s en tuck)',
@@ -422,7 +443,7 @@ class _StepEditor extends StatelessWidget {
               ],
             ),
           ),
-          _Arrows(canUp: canUp, canDown: canDown, onMove: onMove),
+          ProgramArrows(canUp: canUp, canDown: canDown, onMove: onMove),
           IconButton(
             tooltip: 'Supprimer l\'étape',
             onPressed: onDelete,
@@ -434,8 +455,8 @@ class _StepEditor extends StatelessWidget {
   }
 }
 
-class _ExerciseEditor extends StatelessWidget {
-  const _ExerciseEditor({
+class ExerciseEditor extends StatelessWidget {
+  const ExerciseEditor({
     super.key,
     required this.exercise,
     required this.canUp,
@@ -443,8 +464,11 @@ class _ExerciseEditor extends StatelessWidget {
     required this.onChanged,
     required this.onMove,
     required this.onDelete,
+    this.trailing,
   });
 
+  /// Action supplémentaire avant la suppression (ex. déplacer vers un jour).
+  final Widget? trailing;
   final Exercise exercise;
   final bool canUp;
   final bool canDown;
@@ -474,7 +498,7 @@ class _ExerciseEditor extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _TextCell(
+                child: ProgramTextCell(
                   fieldKey: Key('ex-name-${exercise.id}'),
                   value: exercise.name,
                   hint: 'Nom de l\'exercice',
@@ -482,7 +506,8 @@ class _ExerciseEditor extends StatelessWidget {
                       onChanged(_copy(name: v.trim().isEmpty ? 'Exercice' : v)),
                 ),
               ),
-              _Arrows(canUp: canUp, canDown: canDown, onMove: onMove),
+              ProgramArrows(canUp: canUp, canDown: canDown, onMove: onMove),
+              ?trailing,
               IconButton(
                 tooltip: 'Supprimer l\'exercice',
                 onPressed: onDelete,
@@ -566,8 +591,9 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-class _Arrows extends StatelessWidget {
-  const _Arrows({
+class ProgramArrows extends StatelessWidget {
+  const ProgramArrows({
+    super.key,
     required this.canUp,
     required this.canDown,
     required this.onMove,
@@ -601,8 +627,9 @@ class _Arrows extends StatelessWidget {
 }
 
 /// Champ texte à contrôleur interne : garde le curseur pendant la frappe.
-class _TextCell extends StatefulWidget {
-  const _TextCell({
+class ProgramTextCell extends StatefulWidget {
+  const ProgramTextCell({
+    super.key,
     required this.fieldKey,
     required this.value,
     required this.hint,
@@ -617,10 +644,10 @@ class _TextCell extends StatefulWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  State<_TextCell> createState() => _TextCellState();
+  State<ProgramTextCell> createState() => _ProgramTextCellState();
 }
 
-class _TextCellState extends State<_TextCell> {
+class _ProgramTextCellState extends State<ProgramTextCell> {
   late final _c = TextEditingController(text: widget.value);
 
   @override
@@ -673,7 +700,7 @@ class _DisciplineEditor extends StatelessWidget {
               key: ValueKey(items[i].id),
               children: [
                 Expanded(
-                  child: _TextCell(
+                  child: ProgramTextCell(
                     fieldKey: Key('disc-${items[i].id}'),
                     value: items[i].label,
                     hint: 'Habitude',
@@ -688,10 +715,10 @@ class _DisciplineEditor extends StatelessWidget {
                     ]),
                   ),
                 ),
-                _Arrows(
+                ProgramArrows(
                   canUp: i > 0,
                   canDown: i < items.length - 1,
-                  onMove: (d) => onChanged(_move(items, i, d)),
+                  onMove: (d) => onChanged(moveItem(items, i, d)),
                 ),
                 IconButton(
                   tooltip: 'Supprimer',
@@ -709,7 +736,10 @@ class _DisciplineEditor extends StatelessWidget {
               key: const Key('add-discipline'),
               onPressed: () => onChanged([
                 ...items,
-                DisciplineItem(id: _newId('d'), label: 'Nouvelle habitude'),
+                DisciplineItem(
+                  id: newProgramId('d'),
+                  label: 'Nouvelle habitude',
+                ),
               ]),
               icon: const Icon(LucideIcons.plus, size: 16),
               label: const Text('Habitude'),

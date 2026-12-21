@@ -1,3 +1,5 @@
+import 'week_plan.dart';
+
 /// Un exercice avec son objectif quotidien.
 class Exercise {
   const Exercise({
@@ -112,16 +114,45 @@ class DisciplineItem {
 }
 
 class Program {
-  const Program({required this.skills, required this.discipline});
+  const Program({
+    required this.skills,
+    required this.discipline,
+    this.week,
+    this.foundationsManaged = false,
+  });
 
   final List<Skill> skills;
   final List<DisciplineItem> discipline;
 
+  /// Split du mode « Plan structuré » personnalisé par le profil. null : le
+  /// split par défaut (aucun profil existant ne change).
+  final WeekPlan? week;
+
+  /// true une fois le programme édité en mode Hybride : le bloc Fondations
+  /// (ou son absence) est alors celui du profil, plus rien n'est réajouté.
+  final bool foundationsManaged;
+
   List<Exercise> get allExercises => [for (final s in skills) ...s.exercises];
+
+  /// Copie qui garde le split et l'état des fondations (les éditeurs ne
+  /// doivent jamais les perdre en reconstruisant un programme).
+  Program copyWith({
+    List<Skill>? skills,
+    List<DisciplineItem>? discipline,
+    WeekPlan? week,
+    bool? foundationsManaged,
+  }) => Program(
+    skills: skills ?? this.skills,
+    discipline: discipline ?? this.discipline,
+    week: week ?? this.week,
+    foundationsManaged: foundationsManaged ?? this.foundationsManaged,
+  );
 
   Map<String, dynamic> toJson() => {
     'skills': skills.map((s) => s.toJson()).toList(),
     'discipline': discipline.map((d) => d.toJson()).toList(),
+    if (week != null) 'week': week!.toJson(),
+    if (foundationsManaged) 'foundationsManaged': true,
   };
 
   factory Program.fromJson(Map<String, dynamic> j) => Program(
@@ -133,6 +164,8 @@ class Program {
           (d) => DisciplineItem.fromJson(Map<String, dynamic>.from(d as Map)),
         )
         .toList(),
+    week: WeekPlan.tryParse(j['week']),
+    foundationsManaged: j['foundationsManaged'] == true,
   );
 
   /// Programme 2027 pré-chargé au premier lancement.

@@ -94,25 +94,25 @@ OverloadSuggestion? suggestOverload({
 }
 
 /// Programme avec l'objectif d'un exercice remplacé (rien d'autre ne change).
-Program withExerciseTarget(Program p, String exerciseId, int target) => Program(
-  skills: [
-    for (final s in p.skills)
-      Skill(
-        id: s.id,
-        name: s.name,
-        steps: s.steps,
-        exercises: [
-          for (final e in s.exercises)
-            e.id == exerciseId
-                ? Exercise(
-                    id: e.id,
-                    name: e.name,
-                    dailyTarget: target,
-                    isProgression: e.isProgression,
-                  )
-                : e,
-        ],
-      ),
-  ],
-  discipline: p.discipline,
-);
+Program withExerciseTarget(Program p, String exerciseId, int target) =>
+    p.copyWith(
+      skills: [
+        for (final s in p.skills)
+          Skill(
+            id: s.id,
+            name: s.name,
+            steps: s.steps,
+            exercises: [
+              for (final e in s.exercises)
+                e.id == exerciseId
+                    ? Exercise(
+                        id: e.id,
+                        name: e.name,
+                        dailyTarget: target,
+                        isProgression: e.isProgression,
+                      )
+                    : e,
+            ],
+          ),
+      ],
+    );

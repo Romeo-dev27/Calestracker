@@ -1,4 +1,7 @@
 import 'program.dart';
+import 'week_plan.dart';
+
+export 'week_plan.dart' show SplitDay, WeekPlan;
 
 /// Mode de programme d'un profil : tout, tous les jours (Hybride) ou split
 /// hebdomadaire sur 5 jours (Plan structuré). Stocké sous
@@ -45,66 +48,15 @@ abstract final class FoundationIds {
   static const hollow = 'hollow-body';
 }
 
-/// Un jour du split.
-class SplitDay {
-  const SplitDay(this.title, this.exerciseIds, {this.restHint});
-
-  final String title;
-
-  /// Exercices du jour, dans l'ordre. Vide : repos actif.
-  final List<String> exerciseIds;
-  final String? restHint;
-
-  bool get isRest => exerciseIds.isEmpty;
-}
-
 /// Construit les programmes effectifs (purement, sans toucher au stockage) :
 /// le programme enregistré du profil reste la source de vérité.
 abstract final class ProgramPlan {
-  /// Split hebdomadaire (clé = `DateTime.weekday`, 1 = lundi).
-  static const Map<int, SplitDay> week = {
-    DateTime.monday: SplitDay('Pull + Core', [
-      'pullups',
-      'neg-1arm-pullups',
-      FoundationIds.chinups,
-      'leg-raises',
-    ]),
-    DateTime.tuesday: SplitDay('Push + Skills', [
-      'hspu',
-      'no-wall-negatives',
-      FoundationIds.dips,
-      FoundationIds.pushups,
-      FoundationIds.archer,
-    ]),
-    DateTime.wednesday: SplitDay('Front Lever + Core', [
-      'fl-raises',
-      'fl-negatives',
-      FoundationIds.hollow,
-    ]),
-    DateTime.thursday: SplitDay('Pull Volume', [
-      FoundationIds.chinups,
-      'pullups',
-      'leg-raises',
-    ]),
-    DateTime.friday: SplitDay('Push Volume + Weekly Review', [
-      FoundationIds.dips,
-      FoundationIds.pushups,
-      FoundationIds.diamond,
-      'hspu',
-    ]),
-    DateTime.saturday: SplitDay(
-      'Repos actif',
-      [],
-      restHint: 'Mobilité, marche, et si l\'envie est là : tenues de skills.',
-    ),
-    DateTime.sunday: SplitDay(
-      'Repos actif',
-      [],
-      restHint: 'Récupération. Tenues de skills facultatives, sans pression.',
-    ),
-  };
+  /// Split hebdomadaire par défaut (clé = `DateTime.weekday`, 1 = lundi).
+  static Map<int, SplitDay> get week => WeekPlan.defaults.days;
 
-  static SplitDay dayOf(int weekday) => week[weekday]!;
+  /// Jour du split : celui du profil s'il l'a personnalisé, sinon le défaut.
+  static SplitDay dayOf(int weekday, [Program? core]) =>
+      (core?.week ?? WeekPlan.defaults).dayOf(weekday);
 
   static int _scaled(int base, double ratio) {
     final v = base * ratio;
@@ -169,30 +121,63 @@ abstract final class ProgramPlan {
 
   /// Hybride : le programme du profil + le bloc Fondations, tous les jours.
   /// Un exercice déjà présent dans le programme du profil n'est pas doublé.
+  /// Une fois le programme édité en mode Hybride ([Program.foundationsManaged]),
+  /// il est la seule source de vérité : rien n'est réajouté.
   static Program hybrid(Program core) {
+    if (core.foundationsManaged) return core;
     final have = {for (final e in core.allExercises) e.id};
     final extra = [
       for (final e in foundations(core))
         if (_hybridFoundations.contains(e.id) && !have.contains(e.id)) e,
     ];
     if (extra.isEmpty) return core;
-    return Program(
-      skills: [
-        ...core.skills,
-        Skill(id: FoundationIds.skill, name: _skillName, exercises: extra),
-      ],
-      discipline: core.discipline,
+    final hasBlock = core.skills.any((s) => s.id == FoundationIds.skill);
+    return core.copyWith(
+      skills: hasBlock
+          ? [
+              for (final s in core.skills)
+                s.id == FoundationIds.skill
+                    ? Skill(
+                        id: s.id,
+                        name: s.name,
+                        steps: s.steps,
+                        exercises: [...s.exercises, ...extra],
+                      )
+                    : s,
+            ]
+          : [
+              ...core.skills,
+              Skill(
+                id: FoundationIds.skill,
+                name: _skillName,
+                exercises: extra,
+              ),
+            ],
     );
+  }
+
+  /// Catalogue des exercices utilisables dans le plan : ceux du profil, puis
+  /// les fondations qu'il n'a pas.
+  static List<Exercise> catalog(Program core) {
+    final have = {for (final e in core.allExercises) e.id};
+    return [
+      ...core.allExercises,
+      for (final e in foundations(core))
+        if (!have.contains(e.id)) e,
+    ];
   }
 
   /// Plan structuré d'un jour : seuls les exercices du split, regroupés par
   /// figure. Les objectifs du profil priment sur ceux des fondations.
   static Program structured(Program core, int weekday) {
-    final day = dayOf(weekday);
+    final day = dayOf(weekday, core);
     final catalog = {
       for (final e in foundations(core)) e.id: e,
       for (final e in core.allExercises) e.id: e,
     };
+    if (day.isRest) {
+      return Program(skills: const [], discipline: core.discipline);
+    }
     final skills = <Skill>[];
     final placed = <String>{};
     for (final s in core.skills) {

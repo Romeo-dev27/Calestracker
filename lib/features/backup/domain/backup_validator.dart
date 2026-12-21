@@ -199,7 +199,38 @@ Program validateProgram(Object? raw) {
         );
       }(),
   ];
-  return Program(skills: skills, discipline: discipline);
+  return Program(
+    skills: skills,
+    discipline: discipline,
+    week: _validateWeek(j['week']),
+    foundationsManaged: j['foundationsManaged'] == true,
+  );
+}
+
+WeekPlan? _validateWeek(Object? raw) {
+  if (raw == null) return null;
+  final m = _map(raw, 'Plan de la semaine');
+  final days = <int, SplitDay>{};
+  for (var d = 1; d <= 7; d++) {
+    final where = 'Plan, jour $d';
+    final dm = _map(m['$d'], where);
+    final ids = _list(dm['ids'], where, BackupLimits.maxExercisesPerSkill * 4);
+    final hint = dm['hint'];
+    days[d] = SplitDay(
+      _text(dm['title'], where, max: BackupLimits.maxNameLength),
+      [for (final id in ids) _id(id, where)],
+      restHint: hint == null
+          ? null
+          : _text(
+              hint,
+              where,
+              max: BackupLimits.maxTextLength,
+              allowEmpty: true,
+            ),
+      rest: dm['rest'] == true,
+    );
+  }
+  return WeekPlan(days);
 }
 
 Map<String, int> _counters(Object? raw, String where, int max) {
