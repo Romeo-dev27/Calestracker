@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
+import '../../equipment/presentation/adaptation_widgets.dart';
+import '../../equipment/presentation/equipment_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../skills/presentation/skills_providers.dart';
@@ -51,6 +53,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
       program: ref.read(programProvider),
       log: ref.read(todayProvider),
       progress: ref.read(skillProgressProvider),
+      resolver: ref.read(adaptationResolverProvider),
     );
     // Différé : on ne modifie pas un provider pendant la construction.
     Future.microtask(() {
@@ -218,8 +221,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         key: const Key('workout-exercise'),
         style: displayStyle(34, color: p.text, height: 1),
       ),
+      if (item.isAdapted) ...[
+        const SizedBox(height: 8),
+        Text(
+          'Adapté · remplace ${item.variantOf}',
+          key: const Key('workout-adapted'),
+          style: TextStyle(color: p.accentText, fontWeight: FontWeight.w700),
+        ),
+      ],
+      if (item.safety != null) ...[
+        const SizedBox(height: 8),
+        SafetyLine(item.safety!),
+      ],
       const SizedBox(height: 20),
-      if (level == Level.beginner && item.pose != null) ...[
+      if ((level == Level.beginner || item.isAdapted) && item.pose != null) ...[
         FormIllustration(pose: item.pose!, height: 170),
         const SizedBox(height: 20),
       ],
@@ -300,9 +315,13 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
           textAlign: TextAlign.center,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
+        if (next.safety != null) ...[
+          const SizedBox(height: 8),
+          SafetyLine(next.safety!),
+        ],
         const SizedBox(height: 16),
         // Posture à revoir entre les séries (Débutant / Intermédiaire).
-        if (_showFigure(level) && next.pose != null) ...[
+        if ((_showFigure(level) || next.isAdapted) && next.pose != null) ...[
           FormIllustration(
             key: const Key('workout-figure'),
             pose: next.pose!,

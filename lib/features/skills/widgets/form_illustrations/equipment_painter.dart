@@ -30,6 +30,181 @@ class EquipmentPainter {
     _wall(canvas);
     _floor(canvas, minX, maxX);
     _bar(canvas);
+    _door(canvas);
+    _table(canvas, layout.table, apron: true);
+    _table(canvas, layout.bench, apron: false);
+    _chair(canvas);
+    _diamond(canvas);
+  }
+
+  Paint _fill(double alpha) => Paint()..color = scene.withValues(alpha: alpha);
+
+  /// Table robuste (ou banc) en coupe : plateau épais avec liseré, tablier
+  /// et pieds posés au sol.
+  void _table(Canvas canvas, TableGeo? t, {required bool apron}) {
+    if (t == null) return;
+    final leg = _stroke(2.4, 0.78);
+    for (final x in t.legsX) {
+      canvas.drawLine(Offset(x, t.slab.bottom), Offset(x, t.floorY), leg);
+      // Patin au sol.
+      canvas.drawLine(
+        Offset(x - 2.6, t.floorY),
+        Offset(x + 2.6, t.floorY),
+        _stroke(1.4, 0.9),
+      );
+    }
+    if (apron) {
+      // Tablier sous le plateau, entre les pieds.
+      final y = t.slab.bottom + 3.2;
+      canvas.drawLine(
+        Offset(t.legsX.first, y),
+        Offset(t.legsX.last, y),
+        _stroke(1.2, 0.35),
+      );
+    }
+    final r = RRect.fromRectAndRadius(t.slab, const Radius.circular(1.4));
+    canvas.drawRRect(r, _fill(0.55));
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..color = scene
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
+    // Reflet du dessus.
+    canvas.drawLine(
+      Offset(t.slab.left + 2, t.slab.top + 0.9),
+      Offset(t.slab.right - 2, t.slab.top + 0.9),
+      Paint()
+        ..color = backdrop.withValues(alpha: 0.4)
+        ..strokeWidth = 0.6
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  /// Chaise de profil : assise, dossier légèrement incliné côté gauche, pieds.
+  void _chair(Canvas canvas) {
+    final c = layout.chair;
+    if (c == null) return;
+    final leg = _stroke(2.3, 0.78);
+    for (final x in [c.left + 3, c.right - 3]) {
+      canvas.drawLine(Offset(x, c.seatY + 3.2), Offset(x, c.floorY), leg);
+      canvas.drawLine(
+        Offset(x - 2.4, c.floorY),
+        Offset(x + 2.4, c.floorY),
+        _stroke(1.4, 0.9),
+      );
+    }
+    // Traverse entre les pieds.
+    canvas.drawLine(
+      Offset(c.left + 3, c.seatY + (c.floorY - c.seatY) * 0.55),
+      Offset(c.right - 3, c.seatY + (c.floorY - c.seatY) * 0.55),
+      _stroke(1.1, 0.35),
+    );
+    // Dossier : deux montants inclinés + traverse haute.
+    final top = c.seatY - ChairGeo.backH;
+    final back = _stroke(2.2, 0.9);
+    canvas.drawLine(
+      Offset(c.left + 1.2, c.seatY),
+      Offset(c.left - 1.6, top),
+      back,
+    );
+    canvas.drawLine(
+      Offset(c.left - 1.6, top),
+      Offset(c.left + 5.4, top - 0.6),
+      _stroke(2.4, 0.9),
+    );
+    // Assise.
+    final seat = RRect.fromLTRBR(
+      c.left,
+      c.seatY,
+      c.right,
+      c.seatY + 3.2,
+      const Radius.circular(1.4),
+    );
+    canvas.drawRRect(seat, _fill(0.6));
+    canvas.drawRRect(
+      seat,
+      Paint()
+        ..color = scene
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
+  }
+
+  /// Porte fermée (bloc net à panneaux) et serviette tendue jusqu'à la
+  /// poignée.
+  void _door(Canvas canvas) {
+    final d = layout.door;
+    if (d == null) return;
+    final r = d.leaf;
+    canvas.drawRect(r, _fill(0.13));
+    // Deux panneaux en creux.
+    final panel = _stroke(0.8, 0.4);
+    final inset = r.deflate(2);
+    final h = inset.height;
+    for (final p in [
+      Rect.fromLTWH(inset.left, inset.top + h * 0.06, inset.width, h * 0.34),
+      Rect.fromLTWH(inset.left, inset.top + h * 0.5, inset.width, h * 0.44),
+    ]) {
+      canvas.drawRect(p, panel);
+    }
+    canvas.drawLine(r.topLeft, r.bottomLeft, _stroke(1.7, 0.95));
+    // Poignée (levier) côté pièce.
+    final hx = r.left, hy = d.handleY;
+    canvas.drawLine(Offset(hx, hy), Offset(hx - 4.2, hy), _stroke(2.0, 0.9));
+    canvas.drawCircle(Offset(hx, hy), 1.5, _fill(0.9));
+    // Serviette : ruban tendu des mains à la poignée (+ rayures).
+    final sk = layout.skeleton;
+    final from = Offset(
+      (sk.wrist.dx + sk.wrist2.dx) / 2 + 1,
+      (sk.wrist.dy + sk.wrist2.dy) / 2,
+    );
+    final to = Offset(hx - 4.2, hy);
+    canvas.drawLine(from, to, _stroke(3.2, 0.95));
+    canvas.drawLine(
+      from,
+      to,
+      Paint()
+        ..color = backdrop.withValues(alpha: 0.5)
+        ..strokeWidth = 0.7,
+    );
+    final v = to - from;
+    final l = v.distance;
+    if (l > 1) {
+      final n = Offset(-v.dy, v.dx) / l;
+      for (var t = 0.18; t < 0.9; t += 0.2) {
+        final p = from + v * t;
+        canvas.drawLine(
+          p + n * 1.6,
+          p - n * 1.6,
+          Paint()
+            ..color = backdrop.withValues(alpha: 0.55)
+            ..strokeWidth = 0.6,
+        );
+      }
+    }
+  }
+
+  /// Losange des mains (diamond push-ups) tracé sur le sol.
+  void _diamond(Canvas canvas) {
+    final c = layout.diamond;
+    if (c == null) return;
+    final path = Path()
+      ..moveTo(c.dx - 5, c.dy)
+      ..lineTo(c.dx, c.dy - 3.2)
+      ..lineTo(c.dx + 5, c.dy)
+      ..lineTo(c.dx, c.dy + 3.2)
+      ..close();
+    canvas.drawPath(path, _fill(0.14));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = scene.withValues(alpha: 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 1.1,
+    );
   }
 
   void _floor(Canvas canvas, double minX, double maxX) {

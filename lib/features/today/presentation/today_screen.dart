@@ -9,6 +9,9 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../coach/presentation/overload_pill.dart';
+import '../../equipment/domain/exercise_substitutions.dart';
+import '../../equipment/presentation/equipment_providers.dart';
+import '../../equipment/presentation/gear_switch_card.dart';
 import '../../workout/presentation/workout_player_screen.dart';
 import '../../program/domain/program.dart';
 import '../../stats/domain/stats.dart';
@@ -34,6 +37,7 @@ class TodayScreen extends ConsumerWidget {
     final date = dateFromKey(log.date);
     final wide = isWide(context);
     final level = ref.watch(levelProvider);
+    final resolver = ref.watch(adaptationResolverProvider);
 
     final banner = clock.now().weekday == DateTime.friday
         ? <Widget>[
@@ -81,6 +85,7 @@ class TodayScreen extends ConsumerWidget {
               repsOf: log.repsOf,
               records: records,
               onAdd: notifier.addReps,
+              resolver: resolver,
             ),
           ),
         BentoItem(
@@ -108,6 +113,8 @@ class TodayScreen extends ConsumerWidget {
             label: const Text('Lancer la séance'),
           ),
         ),
+        const SizedBox(height: 16),
+        const GearSwitchCard(),
         const SizedBox(height: 16),
         if (level == Level.beginner) ...const [
           WarmupCard(),
@@ -341,8 +348,10 @@ class _SkillCard extends StatelessWidget {
     required this.repsOf,
     required this.onAdd,
     required this.records,
+    required this.resolver,
   });
 
+  final AdaptationResolver resolver;
   final Skill skill;
   final Set<String> records;
   final int Function(String exerciseId) repsOf;
@@ -377,6 +386,8 @@ class _SkillCard extends StatelessWidget {
               reps: repsOf(skill.exercises[i].id),
               color: style.color,
               isRecord: records.contains(skill.exercises[i].id),
+              adaptation: resolver.exercise(skill.exercises[i]),
+              bonus: resolver.bonusesOf(skill.exercises[i]).firstOrNull,
               onAdd: (d) => onAdd(skill.exercises[i].id, d),
             ),
           ],

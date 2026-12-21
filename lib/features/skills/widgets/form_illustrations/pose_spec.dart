@@ -29,12 +29,27 @@ enum PoseId {
   flOneLeg,
   flStraddle,
   flFull,
+
+  // ── Variantes « matériel de dépannage » (substitutions) ──
+  chairDips,
+  benchDips,
+  diamondPush,
+  tableRow,
+  towelRow,
+  crowPose,
+  elevatedPike,
 }
 
 enum Joint { head, shoulder, elbow, hand, hip, knee, foot }
 
 /// Décor de la scène.
-enum Scene { bar, floor, wall }
+///  - [chairs] : chaise de profil sous les mains (dips entre 2 chaises) ;
+///  - [stool] : chaise sous les pieds (pike surélevé) ;
+///  - [table] : table robuste en coupe, mains sur son bord ;
+///  - [door] : porte fermée + serviette tendue jusqu'à la poignée ;
+///  - [bench] : banc / support bas sous les mains ;
+///  - [diamond] : losange des mains tracé au sol.
+enum Scene { bar, floor, wall, chairs, stool, table, door, bench, diamond }
 
 enum CueKind { axis, arrow, ring, error }
 
@@ -203,7 +218,7 @@ const _flBase = PoseSpec(
   scene: {Scene.bar},
 );
 
-final Map<PoseId, PoseSpec> kPoses = {
+final Map<PoseId, PoseSpec> _basePoses = {
   // ── Traction / Muscle-up ──
   PoseId.deadHang: _hang.withCues(const [
     Cue.ring(Joint.shoulder),
@@ -444,3 +459,115 @@ final Map<PoseId, PoseSpec> kPoses = {
     Cue.error(Joint.hip, ghost: Offset(0, 8)),
   ]),
 };
+
+// ───────────── Variantes matériel (même moteur anatomique) ─────────────
+
+final Map<PoseId, PoseSpec> kEquipmentPoses = {
+  PoseId.chairDips: const PoseSpec(
+    torso: 86,
+    head: -80,
+    arm: (168, 90),
+    arm2: (174, 92),
+    leg: (20, 22),
+    leg2: (20, 22),
+    scene: {Scene.chairs, Scene.floor},
+    floorJoints: [Joint.foot],
+    cues: [
+      Cue.ring(Joint.elbow),
+      Cue.axis(Joint.shoulder, Joint.hip),
+      Cue.arrow(Joint.shoulder, -90, len: 12, shift: Offset(10, -6)),
+    ],
+  ),
+  PoseId.benchDips: const PoseSpec(
+    torso: 82,
+    head: -84,
+    arm: (166, 90),
+    arm2: (170, 92),
+    leg: (18, 20),
+    leg2: (18, 20),
+    scene: {Scene.bench, Scene.floor},
+    floorJoints: [Joint.foot],
+    cues: [
+      Cue.ring(Joint.elbow),
+      Cue.axis(Joint.shoulder, Joint.hip),
+      Cue.error(Joint.hip, ghost: Offset(8, 3)),
+    ],
+  ),
+  PoseId.diamondPush: const PoseSpec(
+    torso: 166,
+    head: 8,
+    headDist: 13.5,
+    arm: (150, 78),
+    arm2: (150, 78),
+    leg: (166, 166),
+    leg2: (166, 166),
+    scene: {Scene.floor, Scene.diamond},
+    floorJoints: [Joint.hand, Joint.foot],
+    cues: [
+      Cue.ring(Joint.elbow),
+      Cue.axis(Joint.shoulder, Joint.foot),
+      Cue.arrow(Joint.shoulder, -90, len: 12, shift: Offset(2, -10)),
+    ],
+  ),
+  PoseId.tableRow: const PoseSpec(
+    torso: 12,
+    head: 192,
+    arm: (-55, -105),
+    arm2: (-48, -100),
+    leg: (12, 12),
+    leg2: (12, 12),
+    scene: {Scene.table, Scene.floor},
+    floorJoints: [Joint.foot],
+    cues: [
+      Cue.axis(Joint.head, Joint.foot),
+      Cue.ring(Joint.shoulder),
+      Cue.arrow(Joint.hip, -90, len: 12, shift: Offset(0, 9)),
+    ],
+  ),
+  PoseId.towelRow: const PoseSpec(
+    torso: 70,
+    head: -86,
+    arm: (100, -12),
+    arm2: (106, -8),
+    leg: (70, 70),
+    leg2: (70, 70),
+    scene: {Scene.door, Scene.floor},
+    floorJoints: [Joint.foot],
+    cues: [
+      Cue.axis(Joint.head, Joint.foot),
+      Cue.ring(Joint.elbow),
+      Cue.error(Joint.hip, ghost: Offset(-6, 2)),
+    ],
+  ),
+  PoseId.crowPose: const PoseSpec(
+    torso: -148,
+    head: -14,
+    headDist: 14,
+    arm: (97, 85),
+    leg: (55, -158),
+    scene: {Scene.floor},
+    cues: [
+      Cue.ring(Joint.knee),
+      Cue.arrow(Joint.head, 0, len: 13, shift: Offset(10, -1)),
+      Cue.arrow(Joint.hip, -90, len: 11, shift: Offset(-3, -9)),
+    ],
+  ),
+  PoseId.elevatedPike: const PoseSpec(
+    torso: -140,
+    head: 132,
+    headDist: 15.5,
+    arm: (75, 75),
+    leg: (140, 140),
+    leg2: (140, 140),
+    scene: {Scene.floor, Scene.stool},
+    floorJoints: [Joint.hand],
+    cues: [
+      Cue.axis(Joint.shoulder, Joint.hip),
+      Cue.arrow(Joint.hip, -90, len: 14, shift: Offset(-6, -9)),
+      Cue.ring(Joint.shoulder),
+    ],
+  ),
+};
+
+/// Toutes les postures (catalogue de base + variantes matériel).
+final Map<PoseId, PoseSpec> kPoses = {..._basePoses, ...kEquipmentPoses};

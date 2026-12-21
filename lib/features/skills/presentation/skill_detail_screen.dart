@@ -8,6 +8,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
+import '../../equipment/domain/exercise_substitutions.dart';
+import '../../equipment/presentation/adaptation_widgets.dart';
+import '../../equipment/presentation/equipment_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../program/domain/program.dart';
@@ -44,6 +47,7 @@ class SkillDetailScreen extends ConsumerWidget {
     final style = SkillStyle.of(skill.id);
     final ratio = skill.steps.isEmpty ? 0.0 : current / skill.steps.length;
     final level = ref.watch(levelProvider);
+    final resolver = ref.watch(adaptationResolverProvider);
     final beginner = level == Level.beginner;
     final readiness = level == Level.intermediate
         ? skillReadiness(
@@ -165,6 +169,7 @@ class SkillDetailScreen extends ConsumerWidget {
                         ? () => testPosture(guideFor(skill.steps[i]))
                         : null,
                     onMaster: () => notifier.validateCurrent(skill),
+                    adaptation: resolver.step(skill.steps[i]),
                   ),
                 ),
             if (!beginner)
@@ -193,8 +198,10 @@ class SkillDetailScreen extends ConsumerWidget {
                               ? FormReminder(
                                   step: skill.steps[i],
                                   color: style.color,
+                                  adaptation: resolver.step(skill.steps[i]),
                                 )
                               : null,
+                          adaptation: resolver.step(skill.steps[i]),
                           // Cocher l'étape en cours la valide, décocher la
                           // dernière validée l'annule.
                           onTap: i == current
@@ -229,8 +236,10 @@ class _StepRow extends StatelessWidget {
     this.date,
     this.onTap,
     this.footer,
+    this.adaptation,
   });
 
+  final GearAdaptation? adaptation;
   final ProgressionStep step;
   final _StepState state;
   final Color color;
@@ -276,6 +285,10 @@ class _StepRow extends StatelessWidget {
                         : step.prerequisite,
                     style: TextStyle(color: p.muted, fontSize: 12),
                   ),
+                  if (adaptation != null) ...[
+                    const SizedBox(height: 4),
+                    AdaptationNote(adaptation: adaptation!, choiceKey: step.id),
+                  ],
                 ],
               ),
             ),

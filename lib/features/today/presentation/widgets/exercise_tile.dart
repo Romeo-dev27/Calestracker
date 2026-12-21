@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/ui.dart';
+import '../../../equipment/domain/exercise_substitutions.dart';
+import '../../../equipment/presentation/adaptation_widgets.dart';
 import '../../../program/domain/program.dart';
 import '../../domain/coach.dart';
 
@@ -19,6 +21,8 @@ class ExerciseTile extends StatefulWidget {
     required this.onAdd,
     required this.color,
     this.isRecord = false,
+    this.adaptation,
+    this.bonus,
   });
 
   final Exercise exercise;
@@ -26,6 +30,13 @@ class ExerciseTile extends StatefulWidget {
   final Color color;
   final bool isRecord;
   final void Function(int delta) onAdd;
+
+  /// Variante active (matériel manquant) : la progression reste celle de
+  /// [exercise] ; seuls le nom, le schéma et la sécurité changent.
+  final GearAdaptation? adaptation;
+
+  /// Bonus facultatif (haltères / lest) quand l'exercice standard est possible.
+  final Bonus? bonus;
 
   @override
   State<ExerciseTile> createState() => _ExerciseTileState();
@@ -123,7 +134,7 @@ class _ExerciseTileState extends State<ExerciseTile>
                   ],
                   Flexible(
                     child: Text(
-                      ex.name,
+                      widget.adaptation?.variant.name ?? ex.name,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
@@ -157,6 +168,16 @@ class _ExerciseTileState extends State<ExerciseTile>
                   ),
                 ],
               ),
+              if (widget.adaptation != null) ...[
+                const SizedBox(height: 6),
+                AdaptationNote(
+                  adaptation: widget.adaptation!,
+                  choiceKey: ex.id,
+                ),
+              ] else if (widget.bonus != null && !done) ...[
+                const SizedBox(height: 6),
+                BonusLine(widget.bonus!),
+              ],
               const SizedBox(height: 8),
               SlimBar(value: ratio, color: barColor, height: 6),
               if (!done) ...[

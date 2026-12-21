@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 
 import '../../../core/storage/storage.dart';
+import '../../equipment/domain/equipment.dart';
+import '../../equipment/presentation/equipment_providers.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile.dart';
 import '../domain/program_templates.dart';
@@ -55,6 +57,7 @@ class ProfilesNotifier extends Notifier<ProfilesState> {
     required Goal goal,
     required int colorIndex,
     Program? program,
+    EquipmentConfig? equipment,
   }) async {
     final profile = await _repo.create(
       name: name,
@@ -68,6 +71,10 @@ class ProfilesNotifier extends Notifier<ProfilesState> {
       profile.id,
       program ?? ProgramTemplates.build(level, goal),
     );
+    // Matériel choisi à la création (clé additive `user:<id>:equipment`).
+    if (equipment != null) {
+      await ref.read(equipmentSeederProvider)(profile.id, equipment);
+    }
     state = _read();
     return profile;
   }

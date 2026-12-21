@@ -238,6 +238,43 @@ class Skeleton {
   }
 }
 
+// ── Mobilier des variantes « matériel de dépannage » (repère modèle) ──
+
+/// Chaise de profil : assise à [seatY], dossier côté gauche (derrière la
+/// personne), pieds posés sur le sol [floorY].
+class ChairGeo {
+  const ChairGeo({
+    required this.left,
+    required this.right,
+    required this.seatY,
+    required this.floorY,
+  });
+  final double left, right, seatY, floorY;
+
+  static const double backH = 22;
+  Rect get bounds => Rect.fromLTRB(left - 2.5, seatY - backH, right, floorY);
+}
+
+/// Table (ou banc) en coupe : plateau + pieds.
+class TableGeo {
+  const TableGeo({
+    required this.slab,
+    required this.legsX,
+    required this.floorY,
+  });
+  final Rect slab;
+  final List<double> legsX;
+  final double floorY;
+  Rect get bounds => Rect.fromLTRB(slab.left, slab.top, slab.right, floorY);
+}
+
+/// Porte fermée + poignée (la serviette y est nouée).
+class DoorGeo {
+  const DoorGeo({required this.leaf, required this.handleY});
+  final Rect leaf;
+  final double handleY;
+}
+
 /// Mise en page d'une posture dans le viewBox : géométrie du décor + échelle.
 class PoseLayout {
   PoseLayout._({
@@ -248,6 +285,11 @@ class PoseLayout {
     this.barY,
     this.floorY,
     this.wallX,
+    this.chair,
+    this.table,
+    this.bench,
+    this.door,
+    this.diamond,
     required this.barX0,
     required this.barX1,
     required this.modelContent,
@@ -310,6 +352,72 @@ class PoseLayout {
       );
     }
 
+    // ── Mobilier des variantes (toujours posé sur le sol) ──
+    ChairGeo? chair;
+    TableGeo? table, bench;
+    DoorGeo? door;
+    Offset? diamond;
+    final fy = floorY;
+    final wx = [sk.wrist.dx, sk.wrist2.dx];
+    final wy = [sk.wrist.dy, sk.wrist2.dy];
+    final hr = kRHand * sk.k;
+    if (fy != null) {
+      if (spec.scene.contains(Scene.chairs)) {
+        chair = ChairGeo(
+          left: wx.reduce(math.min) - 15,
+          right: wx.reduce(math.max) + 9,
+          seatY: wy.reduce(math.max) + hr - 0.6,
+          floorY: fy,
+        );
+        c = c.expandToInclude(chair.bounds);
+      }
+      if (spec.scene.contains(Scene.stool)) {
+        final tx = [sk.toe.dx, sk.toe2.dx, sk.ankle.dx, sk.ankle2.dx];
+        chair = ChairGeo(
+          left: tx.reduce(math.min) - 11,
+          right: tx.reduce(math.max) + 7,
+          seatY: math.max(sk.toe.dy, sk.toe2.dy) + kRToe - 0.4,
+          floorY: fy,
+        );
+        c = c.expandToInclude(chair.bounds);
+      }
+      if (spec.scene.contains(Scene.table)) {
+        final l = wx.reduce(math.min) - 56, r = wx.reduce(math.max) + 3.5;
+        final top = wy.reduce(math.min) - 1.8;
+        table = TableGeo(
+          slab: Rect.fromLTRB(l, top, r, top + 4),
+          legsX: [l + 3.5, r - 34],
+          floorY: fy,
+        );
+        c = c.expandToInclude(table.bounds);
+      }
+      if (spec.scene.contains(Scene.bench)) {
+        final l = wx.reduce(math.min) - 14, r = wx.reduce(math.max) + 14;
+        final top = wy.reduce(math.max) + hr - 0.6;
+        bench = TableGeo(
+          slab: Rect.fromLTRB(l, top, r, top + 3.6),
+          legsX: [l + 3, r - 3],
+          floorY: fy,
+        );
+        c = c.expandToInclude(bench.bounds);
+      }
+      if (spec.scene.contains(Scene.door)) {
+        final x = math.max(sk.toe.dx, sk.toe2.dx) + kRToe + 1.5;
+        final top = sk.head.dy - sk.headR - 4;
+        door = DoorGeo(
+          leaf: Rect.fromLTRB(x, top, x + 9, fy),
+          handleY: (wy[0] + wy[1]) / 2,
+        );
+        c = c.expandToInclude(door.leaf);
+      }
+      if (spec.scene.contains(Scene.diamond)) {
+        diamond = Offset((wx[0] + wx[1]) / 2, fy + 7);
+        c = c.expandToInclude(
+          Rect.fromCenter(center: diamond, width: 12, height: 9),
+        );
+      }
+    }
+
     const pad = kBoxMargin + 1.5;
     final scale = math.min(
       math.min((kBoxW - 2 * pad) / c.width, (kBoxH - 2 * pad) / c.height),
@@ -333,6 +441,11 @@ class PoseLayout {
       barY: barY,
       floorY: floorY,
       wallX: wallX,
+      chair: chair,
+      table: table,
+      bench: bench,
+      door: door,
+      diamond: diamond,
       barX0: bx0,
       barX1: bx1,
       modelContent: c,
@@ -353,6 +466,12 @@ class PoseLayout {
 
   final double? barY, floorY, wallX;
   final double barX0, barX1;
+
+  /// Mobilier des variantes (null quand la scène n'en contient pas).
+  final ChairGeo? chair;
+  final TableGeo? table, bench;
+  final DoorGeo? door;
+  final Offset? diamond;
 
   Offset toBox(Offset m) => origin + m * scale;
 

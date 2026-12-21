@@ -1,4 +1,6 @@
 import '../../../core/security/sanitize.dart';
+import '../../equipment/domain/equipment.dart';
+import '../../equipment/domain/exercise_substitutions.dart';
 import '../../program/domain/program.dart';
 import '../../skills/domain/skill_progress.dart';
 import '../../today/domain/day_log.dart';
@@ -15,6 +17,7 @@ abstract final class BackupLimits {
   static const int maxStepsPerSkill = 40;
   static const int maxDiscipline = 30;
   static const int maxEntriesPerDay = 200;
+  static const int maxEquipmentChoices = 200;
   static const int maxDailyTarget = 10000;
 
   /// Même plafond que [DayLog.addReps].
@@ -238,4 +241,54 @@ SkillProgress validateSkillProgress(Object? raw) {
     for (final e in m.entries)
       _id(e.key, 'Progression'): validDate(e.value, 'Progression'),
   });
+}
+
+GearSetup _validateSetup(Object? raw, String where) {
+  final m = _map(raw, where);
+  final ids = _list(m['gear'], where, Gear.values.length);
+  final gear = <Gear>{};
+  for (final id in ids) {
+    final g = Gear.byId(id);
+    if (g == null) _fail('$where : équipement inconnu.');
+    gear.add(g);
+  }
+  final band = m['band'];
+  if (band != null &&
+      BandLevel.values.where((b) => b.id == band).firstOrNull == null) {
+    _fail('$where : résistance d\'élastique inconnue.');
+  }
+  return GearSetup(gear: gear, bandLevel: BandLevel.parse(band));
+}
+
+/// Matériel (Maison / Parc + variantes choisies). Absent des sauvegardes
+/// plus anciennes : null (la configuration actuelle du profil est conservée).
+EquipmentConfig? validateEquipment(Object? raw) {
+  if (raw == null) return null;
+  final m = _map(raw, 'Matériel');
+  final setups = _map(m['setups'], 'Matériel');
+  final active = m['active'];
+  if (active != SetupId.home && active != SetupId.park) {
+    _fail('Matériel : configuration active inconnue.');
+  }
+  final choices = <String, String>{};
+  if (m['choices'] != null) {
+    final c = _map(m['choices'], 'Variantes');
+    if (c.length > BackupLimits.maxEquipmentChoices) {
+      _fail('Variantes : trop d\'entrées.');
+    }
+    for (final e in c.entries) {
+      final key = _id(e.key, 'Variantes');
+      final variant = _id(e.value, 'Variantes');
+      if (!kVariants.containsKey(variant)) {
+        _fail('Variantes : variante inconnue.');
+      }
+      choices[key] = variant;
+    }
+  }
+  return EquipmentConfig(
+    home: _validateSetup(setups[SetupId.home], 'Matériel Maison'),
+    park: _validateSetup(setups[SetupId.park], 'Matériel Parc'),
+    active: active as String,
+    choices: choices,
+  );
 }

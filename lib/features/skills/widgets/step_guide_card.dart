@@ -4,6 +4,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../program/domain/program.dart';
+import '../../equipment/domain/exercise_substitutions.dart';
+import '../../equipment/presentation/adaptation_widgets.dart';
 import '../domain/skill_guides.dart';
 import 'form_illustrations/form_illustration.dart';
 
@@ -20,6 +22,7 @@ class StepGuideCard extends StatelessWidget {
     required this.color,
     this.onTest,
     this.onMaster,
+    this.adaptation,
   });
 
   final ProgressionStep step;
@@ -32,6 +35,10 @@ class StepGuideCard extends StatelessWidget {
 
   /// « Marquer comme maîtrisé » : valide l'étape en cours.
   final VoidCallback? onMaster;
+
+  /// Variante active quand le matériel du profil ne permet pas l'étape telle
+  /// quelle : même étape (même progression), autre mouvement affiché.
+  final GearAdaptation? adaptation;
 
   @override
   Widget build(BuildContext context) {
@@ -68,10 +75,21 @@ class StepGuideCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (guide.pose != null) ...[
+          if (adaptation != null) ...[
+            AdaptationNote(adaptation: adaptation!, choiceKey: step.id),
+            const SizedBox(height: 6),
+            Text(
+              'Variante : ${adaptation!.variant.name} — ${adaptation!.variant.cue}',
+              key: Key('variant-info-${step.id}'),
+              style: TextStyle(color: p.muted, fontSize: 13, height: 1.3),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if ((adaptation?.pose ?? guide.pose) != null) ...[
             FormIllustration(
-              pose: guide.pose!,
-              semanticLabel: 'Schéma de la posture : ${step.name}',
+              pose: (adaptation?.pose ?? guide.pose)!,
+              semanticLabel:
+                  'Schéma de la posture : ${adaptation?.variant.name ?? step.name}',
             ),
             const SizedBox(height: 14),
           ],

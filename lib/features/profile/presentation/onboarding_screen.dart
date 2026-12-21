@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand.dart';
 import '../../../core/widgets/ui.dart';
+import '../../equipment/domain/equipment.dart';
+import '../../equipment/presentation/equipment_picker.dart';
 import '../domain/profile.dart';
 import '../domain/program_templates.dart';
 import 'profile_providers.dart';
@@ -28,6 +30,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Goal _goal = Goal.balanced;
   int _color = 0;
   bool _busy = false;
+  EquipmentConfig _equipment = EquipmentConfig.initial;
 
   @override
   void dispose() {
@@ -47,6 +50,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           level: _level,
           goal: _goal,
           colorIndex: _color,
+          equipment: _equipment,
         );
     if (widget.canCancel && nav.mounted && nav.canPop()) nav.pop();
   }
@@ -237,6 +241,54 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             Text(
                               'Tu pourras tout modifier ensuite dans Plus › Programme.',
                               style: TextStyle(color: p.muted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      AppCard(
+                        key: const Key('onboarding-equipment'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionLabel('Ton matériel'),
+                            Text(
+                              'Coche ce que tu as sous la main : tes exercices '
+                              's\'adaptent tout seuls. Maison et Parc se règlent '
+                              'séparément, modifiables à tout moment.',
+                              style: TextStyle(
+                                color: p.muted,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              child: SetupSwitch(
+                                active: _equipment.active,
+                                onChanged: (id) => setState(
+                                  () => _equipment = _equipment.copyWith(
+                                    active: id,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            EquipmentPicker(
+                              setup: _equipment.activeSetup,
+                              onToggle: (g) => setState(
+                                () => _equipment = _equipment.withSetup(
+                                  _equipment.active,
+                                  _equipment.activeSetup.toggle(g),
+                                ),
+                              ),
+                              onBandLevel: (l) => setState(
+                                () => _equipment = _equipment.withSetup(
+                                  _equipment.active,
+                                  _equipment.activeSetup.withBandLevel(l),
+                                ),
+                              ),
                             ),
                           ],
                         ),

@@ -1,3 +1,4 @@
+import '../../equipment/domain/exercise_substitutions.dart';
 import '../../program/domain/program.dart';
 import '../../skills/domain/skill_guides.dart';
 import '../../skills/domain/skill_progress.dart';
@@ -17,6 +18,8 @@ class WorkoutItem {
     this.exerciseId,
     this.hold,
     this.pose,
+    this.safety,
+    this.variantOf,
   });
 
   final String skillId;
@@ -35,6 +38,15 @@ class WorkoutItem {
 
   /// Posture illustrée de l'étape en cours de la figure.
   final PoseId? pose;
+
+  /// Consigne de sécurité de la variante active (mobilier de la maison).
+  final String? safety;
+
+  /// Nom de l'exercice standard remplacé (null : exercice standard). Sa
+  /// progression reste rattachée à [exerciseId] : rien ne se perd.
+  final String? variantOf;
+
+  bool get isAdapted => variantOf != null;
 
   bool get isHold => hold != null;
 }
@@ -135,13 +147,16 @@ class WorkoutSession {
     required Program program,
     required DayLog log,
     SkillProgress progress = const SkillProgress(),
+    AdaptationResolver resolver = AdaptationResolver.none,
   }) {
     final items = <WorkoutItem>[];
     for (final skill in program.skills) {
       StepGuide? guide;
+      ProgressionStep? curStep;
       if (skill.steps.isNotEmpty) {
         final i = progress.currentIndex(skill);
-        guide = guideFor(skill.steps[i >= skill.steps.length ? i - 1 : i]);
+        curStep = skill.steps[i >= skill.steps.length ? i - 1 : i];
+        guide = guideFor(curStep);
       }
       final rest = guide?.restSeconds ?? 90;
       for (final e in skill.exercises) {
@@ -152,18 +167,21 @@ class WorkoutSession {
           remaining: remaining,
           setSize: setSizeFor(e.dailyTarget),
         );
+        final alt = resolver.exercise(e);
         items.add(
           WorkoutItem(
             skillId: skill.id,
             skillName: skill.name,
             exerciseId: e.id,
-            name: e.name,
+            name: alt?.variant.name ?? e.name,
+            variantOf: alt == null ? null : e.name,
+            safety: alt?.safety,
             sets: [
               for (var s = 0; s < line.fullSets; s++) line.setSize,
               if (line.leftover > 0) line.leftover,
             ],
             restSeconds: rest,
-            pose: guide?.pose,
+            pose: alt == null ? guide?.pose : alt.pose,
           ),
         );
       }
@@ -172,15 +190,20 @@ class WorkoutSession {
       if (hold != null && secs != null && secs > 0) {
         final best = log.holds[hold.id] ?? 0;
         if (best < secs) {
+          final holdAlt = curStep == null ? null : resolver.step(curStep);
           items.add(
             WorkoutItem(
               skillId: skill.id,
               skillName: skill.name,
-              name: 'Hold ${hold.label}',
+              name: holdAlt == null
+                  ? 'Hold ${hold.label}'
+                  : 'Hold ${holdAlt.variant.name}',
+              variantOf: holdAlt == null ? null : 'Hold ${hold.label}',
+              safety: holdAlt?.safety,
               sets: [secs, secs],
               restSeconds: rest,
               hold: hold,
-              pose: guide?.pose,
+              pose: holdAlt == null ? guide?.pose : holdAlt.pose,
             ),
           );
         }

@@ -12,6 +12,9 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/file_saver.dart';
 import '../../backup/domain/backup.dart';
 import '../../backup/domain/backup_validator.dart';
+import '../../equipment/domain/equipment.dart';
+import '../../equipment/presentation/equipment_providers.dart';
+import '../../equipment/presentation/equipment_screen.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/pin/pin_section.dart';
 import '../../profile/presentation/profile_switcher.dart';
@@ -31,6 +34,7 @@ class MoreScreen extends ConsumerWidget {
     final p = context.pal;
     final mode = ref.watch(themeModeProvider);
     final profile = ref.watch(activeProfileProvider);
+    final equipment = ref.watch(equipmentProvider);
     return PageBody(
       title: 'Plus',
       subtitle: 'Profil, programme et réglages',
@@ -91,6 +95,24 @@ class MoreScreen extends ConsumerWidget {
                     onPressed: () => openProgramEditor(context),
                     icon: const Icon(LucideIcons.pencil, size: 18),
                     label: const Text('Modifier mon programme'),
+                  ),
+                ),
+              ),
+            ),
+            BentoItem(
+              _Section(
+                icon: LucideIcons.dumbbell,
+                title: 'Mon matériel',
+                subtitle:
+                    '${SetupId.label(equipment.active)} · ${equipment.activeSetup.gear.length} élément${equipment.activeSetup.gear.length > 1 ? 's' : ''}. Tes exercices s\'adaptent à ce que tu as.',
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    key: const Key('edit-equipment'),
+                    onPressed: () => openEquipment(context),
+                    icon: const Icon(LucideIcons.pencil, size: 18),
+                    label: const Text('Modifier mon matériel'),
                   ),
                 ),
               ),
@@ -325,6 +347,7 @@ class MoreScreen extends ConsumerWidget {
     ref.invalidate(allDaysProvider);
     ref.invalidate(recordBaselineProvider);
     ref.invalidate(skillProgressProvider);
+    ref.invalidate(equipmentProvider);
     _say(messenger, 'Import terminé (${data.days.length} jours).');
   }
 

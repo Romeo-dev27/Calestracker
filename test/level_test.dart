@@ -22,6 +22,7 @@ import 'package:calisthenics_app/features/today/presentation/today_providers.dar
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:calisthenics_app/features/equipment/domain/exercise_substitutions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -102,7 +103,10 @@ void main() {
     });
 
     test('chaque posture est dessinée et utilisée', () {
-      final used = {for (final g in kStepGuides.values) g.pose};
+      final used = {
+        for (final g in kStepGuides.values) g.pose,
+        for (final v in kVariants.values) v.pose,
+      };
       for (final id in PoseId.values) {
         expect(kPoses.containsKey(id), isTrue, reason: '$id');
         expect(used.contains(id), isTrue, reason: '$id inutilisée');

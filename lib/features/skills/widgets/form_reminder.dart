@@ -4,16 +4,25 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../program/domain/program.dart';
+import '../../equipment/domain/exercise_substitutions.dart';
 import '../domain/skill_guides.dart';
 import 'form_illustrations/form_illustration.dart';
 
 /// Niveau Intermédiaire : indicateurs de tempo / repos conseillés toujours
 /// visibles, et rappel de forme repliable (accordéon discret).
 class FormReminder extends StatefulWidget {
-  const FormReminder({super.key, required this.step, required this.color});
+  const FormReminder({
+    super.key,
+    required this.step,
+    required this.color,
+    this.adaptation,
+  });
 
   final ProgressionStep step;
   final Color color;
+
+  /// Variante active : son schéma remplace celui de l'étape standard.
+  final GearAdaptation? adaptation;
 
   @override
   State<FormReminder> createState() => _FormReminderState();
@@ -102,12 +111,13 @@ class _FormReminderState extends State<FormReminder> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (guide.pose != null) ...[
+                        if ((widget.adaptation?.pose ?? guide.pose) !=
+                            null) ...[
                           FormIllustration(
-                            pose: guide.pose!,
+                            pose: (widget.adaptation?.pose ?? guide.pose)!,
                             height: 130,
                             semanticLabel:
-                                'Schéma de la posture : ${widget.step.name}',
+                                'Schéma de la posture : ${widget.adaptation?.variant.name ?? widget.step.name}',
                           ),
                           const SizedBox(height: 8),
                         ],
